@@ -4,3 +4,5 @@ node_modules
 next-env.d.ts
 replica/screens/*
 !replica/screens/.gitkeep
+test-results
+playwright-report

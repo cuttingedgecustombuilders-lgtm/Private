@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Icon } from './Icon';
 import * as store from '@/lib/store';
+import { canEdit } from '@/lib/store';
 import { applyView, type ViewSettings } from '@/lib/view';
 import type { Item, State } from '@/lib/types';
 
@@ -16,6 +17,7 @@ export function Kanban({ boardId, s, view, onOpen }: { boardId: string; s: State
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
+  const ro = !canEdit(s);
 
   if (!statusCol) {
     return (
@@ -51,14 +53,14 @@ export function Kanban({ boardId, s, view, onOpen }: { boardId: string; s: State
                 const people = peopleCol ? ((s.cells[`${i.id}:${peopleCol.id}`] as string[] | null) ?? []) : [];
                 const late = due && lane.name.toLowerCase() !== 'done' && due < today();
                 return (
-                  <li key={i.id} className={`kcard${dragId === i.id ? ' dragging' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', i.id); e.dataTransfer.effectAllowed = 'move'; setDragId(i.id); }} onDragEnd={() => { setDragId(null); setOver(null); }}>
+                  <li key={i.id} className={`kcard${dragId === i.id ? ' dragging' : ''}`} draggable={!ro} onDragStart={(e) => { e.dataTransfer.setData('text/plain', i.id); e.dataTransfer.effectAllowed = 'move'; setDragId(i.id); }} onDragEnd={() => { setDragId(null); setOver(null); }}>
                     <button className="ktitle" onClick={() => onOpen(i.id)}>{i.name}</button>
                     <div className="krow">
                       <span className="avs">{people.slice(0, 3).map((id) => { const u = s.users.find((x) => x.id === id); return u ? <span key={id} className={`av tone-${u.tone}`} title={u.name}>{u.initials}</span> : null; })}</span>
                       {due && <span className={`num kdue${late ? ' late' : ''}`}>{late && <Icon name="clock" />} {due === today() ? 'Today' : fmt(due)}</span>}
                     </div>
                     <label className="sr-only" htmlFor={`mv-${i.id}`}>Move {i.name} to another lane</label>
-                    <select id={`mv-${i.id}`} className="movesel" value={lane.id ?? ''} onChange={(e) => { const l = lanes.find((x) => (x.id ?? '') === e.target.value); if (l) move(i, l.id, l.name); }}>
+                    <select id={`mv-${i.id}`} className="movesel" disabled={ro} value={lane.id ?? ''} onChange={(e) => { const l = lanes.find((x) => (x.id ?? '') === e.target.value); if (l) move(i, l.id, l.name); }}>
                       {lanes.map((l) => <option key={l.id ?? 'none'} value={l.id ?? ''}>{l.name}</option>)}
                     </select>
                   </li>

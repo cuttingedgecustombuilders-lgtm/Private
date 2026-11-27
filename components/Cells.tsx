@@ -4,20 +4,24 @@ import { Icon } from './Icon';
 import { Popover } from './Popover';
 import type { CellValue, Column, User } from '@/lib/types';
 
+// Accessible names: every button's name STARTS with its visible text and a hidden suffix adds
+// the column name (WCAG 2.5.3 label in name), e.g. visible "In progress" is read "In progress, Status".
 const today = () => new Date().toISOString().slice(0, 10);
+const Sfx = ({ children }: { children: React.ReactNode }) => <span className="sr-only">{children}</span>;
 
-function EditableText({ value, display, onSave, placeholder, numeric, label }: {
-  value: string; display?: string; onSave: (v: string) => void; placeholder: string; numeric?: boolean; label: string;
+function EditableText({ value, display, onSave, placeholder, numeric, label, ro }: {
+  value: string; display?: string; onSave: (v: string) => void; placeholder: string; numeric?: boolean; label: string; ro?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (editing) ref.current?.select(); }, [editing]);
+  const shown = value ? (display ?? value) : placeholder;
+  if (ro) return <span className={`txt ro${value ? '' : ' ph'}${numeric ? ' num right' : ''}`}>{shown}<Sfx>, {label}</Sfx></span>;
   if (!editing) {
     return (
-      <button className={`txt${value ? '' : ' ph'}${numeric ? ' num right' : ''}`} aria-label={`${label}: ${value || 'empty'}. Edit`}
-        onClick={() => { setDraft(value); setEditing(true); }}>
-        {value ? (display ?? value) : placeholder}
+      <button className={`txt${value ? '' : ' ph'}${numeric ? ' num right' : ''}`} onClick={() => { setDraft(value); setEditing(true); }}>
+        {shown}<Sfx>, {label}. Edit</Sfx>
       </button>
     );
   }
@@ -29,19 +33,20 @@ function EditableText({ value, display, onSave, placeholder, numeric, label }: {
   );
 }
 
-export function NameCell({ value, onSave }: { value: string; onSave: (v: string) => void }) {
-  return <EditableText value={value} onSave={(v) => v.trim() && onSave(v.trim())} placeholder="Untitled item" label="Item name" />;
+export function NameCell({ value, onSave, ro }: { value: string; onSave: (v: string) => void; ro?: boolean }) {
+  return <EditableText value={value} onSave={(v) => v.trim() && onSave(v.trim())} placeholder="Untitled item" label="Item name" ro={ro} />;
 }
 
-export function StatusCell({ col, value, onChange }: { col: Column; value: CellValue; onChange: (v: CellValue) => void }) {
+export function StatusCell({ col, value, onChange, ro }: { col: Column; value: CellValue; onChange: (v: CellValue) => void; ro?: boolean }) {
   const labels = col.settings.labels ?? [];
   const cur = labels.find((l) => l.id === value);
+  const text = cur?.name ?? 'Set status';
+  if (ro) return <span className={`pill tone-${cur?.tone ?? 'slate'}${cur ? '' : ' unset'}`}>{cur?.name ?? 'No status'}<Sfx>, {col.title}</Sfx></span>;
   return (
     <Popover label={`${col.title} options`}
       trigger={({ open, toggle, ref }) => (
-        <button ref={ref} className={`pill tone-${cur?.tone ?? 'slate'}${cur ? '' : ' unset'}`} onClick={toggle}
-          aria-haspopup="menu" aria-expanded={open} aria-label={`${col.title}: ${cur?.name ?? 'not set'}`}>
-          {cur?.name ?? 'Set status'}
+        <button ref={ref} className={`pill tone-${cur?.tone ?? 'slate'}${cur ? '' : ' unset'}`} onClick={toggle} aria-haspopup="menu" aria-expanded={open}>
+          {text}<Sfx>, {col.title}</Sfx>
         </button>
       )}>
       {(close) => (
@@ -59,23 +64,25 @@ export function StatusCell({ col, value, onChange }: { col: Column; value: CellV
   );
 }
 
-export function PeopleCell({ col, value, users, onChange }: {
-  col: Column; value: CellValue; users: User[]; onChange: (v: CellValue) => void;
+export function PeopleCell({ col, value, users, onChange, ro }: {
+  col: Column; value: CellValue; users: User[]; onChange: (v: CellValue) => void; ro?: boolean;
 }) {
   const ids = Array.isArray(value) ? value : [];
   const picked = ids.map((id) => users.find((u) => u.id === id)).filter(Boolean) as User[];
   const toggle = (id: string) => onChange(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  const body = picked.length === 0 ? <span className="ph">Assign</span> : (
+    <span className="avs" aria-hidden="true">
+      {picked.slice(0, 3).map((u) => <span key={u.id} className={`av tone-${u.tone}`}>{u.initials}</span>)}
+      {picked.length > 3 && <span className="av more">+{picked.length - 3}</span>}
+    </span>
+  );
+  const names = picked.length ? picked.map((u) => u.name).join(', ') : 'nobody';
+  if (ro) return <span className="txt ro">{body}<Sfx>{col.title}: {names}</Sfx></span>;
   return (
     <Popover label={`${col.title} people`}
       trigger={({ open, toggle: t, ref }) => (
-        <button ref={ref} className="txt" onClick={t} aria-haspopup="menu" aria-expanded={open}
-          aria-label={`${col.title}: ${picked.map((u) => u.name).join(', ') || 'nobody'}`}>
-          {picked.length === 0 ? <span className="ph">Assign</span> : (
-            <span className="avs">
-              {picked.slice(0, 3).map((u) => <span key={u.id} className={`av tone-${u.tone}`} title={u.name}>{u.initials}</span>)}
-              {picked.length > 3 && <span className="av more">+{picked.length - 3}</span>}
-            </span>
-          )}
+        <button ref={ref} className="txt" onClick={t} aria-haspopup="menu" aria-expanded={open}>
+          {body}<Sfx>{picked.length === 0 ? `, ${col.title}` : `${col.title}: ${names}`}</Sfx>
         </button>
       )}>
       {() => (
@@ -83,7 +90,7 @@ export function PeopleCell({ col, value, users, onChange }: {
           <div className="menuhead">People</div>
           {users.map((u) => (
             <button key={u.id} role="menuitemcheckbox" aria-checked={ids.includes(u.id)} className="opt" onClick={() => toggle(u.id)}>
-              <span className={`av tone-${u.tone}`} style={{ marginLeft: 0 }}>{u.initials}</span> {u.name}
+              <span className={`av tone-${u.tone}`} style={{ marginLeft: 0 }} aria-hidden="true">{u.initials}</span> {u.name}
               {ids.includes(u.id) && <span className="tick"><Icon name="check" /></span>}
             </button>
           ))}
@@ -94,21 +101,21 @@ export function PeopleCell({ col, value, users, onChange }: {
 }
 
 function formatDate(v: string) {
-  const d = new Date(`${v}T00:00:00`);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return new Date(`${v}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export function DateCell({ col, value, done, onChange }: { col: Column; value: CellValue; done: boolean; onChange: (v: CellValue) => void }) {
+export function DateCell({ col, value, done, onChange, ro }: { col: Column; value: CellValue; done: boolean; onChange: (v: CellValue) => void; ro?: boolean }) {
   const v = typeof value === 'string' && value ? value : null;
   const late = v && !done && v < today();
   const isToday = v === today();
+  const cls = `txt num${v ? '' : ' ph'}${late ? ' late' : ''}${isToday ? ' today' : ''}`;
+  const text = v ? (isToday ? 'Today' : formatDate(v)) : 'Set date';
+  const inner = <>{late && <Icon name="clock" />} {text}<Sfx>, {col.title}{late ? ', overdue' : ''}</Sfx></>;
+  if (ro) return <span className={`${cls} ro`}>{v ? inner : <>No date<Sfx>, {col.title}</Sfx></>}</span>;
   return (
     <Popover label={`${col.title} date`}
       trigger={({ open, toggle, ref }) => (
-        <button ref={ref} className={`txt num${v ? '' : ' ph'}${late ? ' late' : ''}${isToday ? ' today' : ''}`} onClick={toggle}
-          aria-haspopup="menu" aria-expanded={open} aria-label={`${col.title}: ${v ? formatDate(v) : 'not set'}${late ? ', overdue' : ''}`}>
-          {late && <Icon name="clock" />} {v ? (isToday ? 'Today' : formatDate(v)) : 'Set date'}
-        </button>
+        <button ref={ref} className={cls} onClick={toggle} aria-haspopup="menu" aria-expanded={open}>{inner}</button>
       )}>
       {(close) => (
         <div style={{ padding: 'var(--space-3)' }}>
@@ -122,32 +129,31 @@ export function DateCell({ col, value, done, onChange }: { col: Column; value: C
   );
 }
 
-export function NumberCell({ col, value, onChange }: { col: Column; value: CellValue; onChange: (v: CellValue) => void }) {
+export function NumberCell({ col, value, onChange, ro }: { col: Column; value: CellValue; onChange: (v: CellValue) => void; ro?: boolean }) {
   const unit = col.settings.unit ?? '';
   const text = typeof value === 'number' ? `${unit}${value.toLocaleString('en-US')}` : '';
   return (
-    <EditableText value={typeof value === 'number' ? String(value) : ''} display={text} numeric label={col.title} placeholder="—"
+    <EditableText value={typeof value === 'number' ? String(value) : ''} display={text} numeric label={col.title} placeholder="—" ro={ro}
       onSave={(raw) => { const n = Number(raw.replace(/[^0-9.\-]/g, '')); onChange(raw.trim() === '' || Number.isNaN(n) ? null : n); }} />
   );
 }
 
-export function TextCell({ col, value, onChange }: { col: Column; value: CellValue; onChange: (v: CellValue) => void }) {
-  return <EditableText value={typeof value === 'string' ? value : ''} label={col.title} placeholder="Add text" onSave={(v) => onChange(v)} />;
+export function TextCell({ col, value, onChange, ro }: { col: Column; value: CellValue; onChange: (v: CellValue) => void; ro?: boolean }) {
+  return <EditableText value={typeof value === 'string' ? value : ''} label={col.title} placeholder="Add text" ro={ro} onSave={(v) => onChange(v)} />;
 }
 
-export function TimelineCell({ col, value, onChange }: { col: Column; value: CellValue; onChange: (v: CellValue) => void }) {
+export function TimelineCell({ col, value, onChange, ro }: { col: Column; value: CellValue; onChange: (v: CellValue) => void; ro?: boolean }) {
   const range = Array.isArray(value) && value.length === 2 ? (value as string[]) : null;
   const [start, setStart] = useState(range?.[0] ?? '');
   const [end, setEnd] = useState(range?.[1] ?? '');
   const bad = !!start && !!end && end < start;
-  const fmt = (v: string) => new Date(`${v}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const text = range ? `${formatDate(range[0])} – ${formatDate(range[1])}` : 'Set dates';
+  if (ro) return <span className={`txt num ro${range ? '' : ' ph'}`}>{range ? text : 'No dates'}<Sfx>, {col.title}</Sfx></span>;
   return (
     <Popover label={`${col.title} range`}
       trigger={({ open, toggle, ref }) => (
         <button ref={ref} className={`txt num${range ? '' : ' ph'}`} onClick={() => { setStart(range?.[0] ?? ''); setEnd(range?.[1] ?? ''); toggle(); }}
-          aria-haspopup="menu" aria-expanded={open} aria-label={`${col.title}: ${range ? `${fmt(range[0])} to ${fmt(range[1])}` : 'not set'}`}>
-          {range ? `${fmt(range[0])} – ${fmt(range[1])}` : 'Set dates'}
-        </button>
+          aria-haspopup="menu" aria-expanded={open}>{text}<Sfx>, {col.title}</Sfx></button>
       )}>
       {(close) => (
         <div style={{ padding: 'var(--space-3)', display: 'grid', gap: 'var(--space-3)' }}>

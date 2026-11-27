@@ -11,6 +11,7 @@ import { Kanban } from '@/components/Kanban';
 import { Calendar } from '@/components/Calendar';
 import { Timeline } from '@/components/Timeline';
 import { emptyView, type ViewSettings } from '@/lib/view';
+import { canEdit } from '@/lib/store';
 import { Icon } from '@/components/Icon';
 import { useStore } from '@/lib/store';
 
@@ -37,10 +38,11 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
       <header className="top">
         <span className="crumb hide-sm">{s.workspaces[0]?.name}</span><span className="crumb hide-sm">/</span><span className="crumbname">{board.name}</span>
         <span className="spacer" />
-        <button className="btn" onClick={() => setDialog('automations')}><Icon name="bell" /> Automate{s.automations.filter((a) => a.boardId === board.id && a.enabled).length > 0 && <span className="ct2 num">{s.automations.filter((a) => a.boardId === board.id && a.enabled).length}</span>}</button>
-        <button className="btn" onClick={() => setDialog('form')}><Icon name="text" /> Form</button>
+        <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('automations')}><Icon name="bell" /> Automate{s.automations.filter((a) => a.boardId === board.id && a.enabled).length > 0 && <span className="ct2 num">{s.automations.filter((a) => a.boardId === board.id && a.enabled).length}</span>}</button>
+        <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('form')}><Icon name="text" /> Form</button>
         <button className="btn" onClick={() => setDialog('share')}><Icon name="share" /> Share</button>
       </header>
+      {!canEdit(s) && <p className="banner" role="status">You have view-only access to this workspace. You can look around, filter and read, but not change anything.</p>}
       <div className="boardhead">
         <h1 style={{ margin: 0, fontSize: 'var(--text-xl-size)', lineHeight: '34px', letterSpacing: '-.02em', fontWeight: 600 }}>{board.name}</h1>
         {board.description && <div className="sub">{board.description}</div>}

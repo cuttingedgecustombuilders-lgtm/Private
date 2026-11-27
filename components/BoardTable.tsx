@@ -1,9 +1,10 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { Popover } from './Popover';
 import { DateCell, TimelineCell, NameCell, NumberCell, PeopleCell, StatusCell, TextCell } from './Cells';
 import * as store from '@/lib/store';
+import { canEdit } from '@/lib/store';
 import { applyView, activeFilterCount, type ViewSettings } from '@/lib/view';
 import type { CellValue, Column, ColumnType, Group, Item, State } from '@/lib/types';
 
@@ -24,29 +25,31 @@ const iconFor = (t: ColumnType) => TYPES.find((x) => x.type === t)?.icon ?? 'tex
 export function Cell({ col, item, s }: { col: Column; item: Item; s: State }) {
   const value: CellValue = s.cells[`${item.id}:${col.id}`] ?? null;
   const set = (v: CellValue) => store.setCell(item.id, col.id, v);
+  const ro = !canEdit(s);
   switch (col.type) {
-    case 'status': return <StatusCell col={col} value={value} onChange={set} />;
-    case 'people': return <PeopleCell col={col} value={value} users={s.users} onChange={set} />;
+    case 'status': return <StatusCell col={col} value={value} onChange={set} ro={ro} />;
+    case 'people': return <PeopleCell col={col} value={value} users={s.users} onChange={set} ro={ro} />;
     case 'date': {
       const sc = s.columns.find((c) => c.boardId === item.boardId && c.type === 'status');
       const lab = sc?.settings.labels?.find((l) => l.id === s.cells[`${item.id}:${sc.id}`]);
-      return <DateCell col={col} value={value} done={lab?.name.toLowerCase() === 'done'} onChange={set} />;
+      return <DateCell col={col} value={value} done={lab?.name.toLowerCase() === 'done'} onChange={set} ro={ro} />;
     }
-    case 'timeline': return <TimelineCell col={col} value={value} onChange={set} />;
-    case 'numbers': return <NumberCell col={col} value={value} onChange={set} />;
-    default: return <TextCell col={col} value={value} onChange={set} />;
+    case 'timeline': return <TimelineCell col={col} value={value} onChange={set} ro={ro} />;
+    case 'numbers': return <NumberCell col={col} value={value} onChange={set} ro={ro} />;
+    default: return <TextCell col={col} value={value} onChange={set} ro={ro} />;
   }
 }
 
-function AddItemRow({ boardId, groupId, span }: { boardId: string; groupId: string; span: number }) {
+function AddItemRow({ boardId, groupId, span, ro }: { boardId: string; groupId: string; span: number; ro: boolean }) {
   const [v, setV] = useState('');
+  const busy = useRef(false);
   return (
     <tr className="addrow">
       <td colSpan={span}>
         <label className="sr-only" htmlFor={`add-${groupId}`}>Add item to this group</label>
-        <input id={`add-${groupId}`} value={v} placeholder="+ Add item" onChange={(e) => setV(e.target.value)}
+        <input id={`add-${groupId}`} value={v} placeholder={ro ? 'View-only access' : '+ Add item'} disabled={ro} onChange={(e) => setV(e.target.value)}
           onKeyDown={async (e) => {
-            if (e.key === 'Enter' && v.trim()) { await store.createItem(boardId, groupId, v.trim()); setV(''); }
+            if (e.key === 'Enter' && v.trim() && !busy.current) { busy.current = true; try { await store.createItem(boardId, groupId, v.trim()); setV(''); } finally { busy.current = false; } }
             if (e.key === 'Escape') setV('');
           }} />
       </td>
@@ -54,7 +57,7 @@ function AddItemRow({ boardId, groupId, span }: { boardId: string; groupId: stri
   );
 }
 
-function ColumnHeader({ col }: { col: Column }) {
+function ColumnHeader({ col, ro }: { col: Column; ro: boolean }) {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(col.title);
   return (
@@ -66,7 +69,7 @@ function ColumnHeader({ col }: { col: Column }) {
             onBlur={() => { setRenaming(false); if (draft.trim()) store.renameColumn(col.id, draft.trim()); }}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(col.title); setRenaming(false); } }} />
         ) : <span>{col.title}</span>}
-        <Popover label={`${col.title} column menu`} align="right"
+        {!ro && <Popover label={`${col.title} column menu`} align="right"
           trigger={({ toggle, ref, open }) => (
             <button ref={ref} onClick={toggle} aria-label={`${col.title} column menu`} aria-haspopup="menu" aria-expanded={open}><Icon name="more" /></button>
           )}>
@@ -76,7 +79,7 @@ function ColumnHeader({ col }: { col: Column }) {
               <button role="menuitem" className="opt" onClick={() => { store.deleteColumn(col.id); close(); }}><Icon name="trash" /> Delete column</button>
             </>
           )}
-        </Popover>
+        </Popover>}
       </div>
     </th>
   );
@@ -86,6 +89,7 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
   const all = s.items.filter((i) => i.groupId === group.id);
   const items = applyView(all, s, cols, view);
   const filtered = activeFilterCount(view) > 0;
+  const ro = !canEdit(s);
   const [draft, setDraft] = useState<string | null>(null);
   const span = cols.length + 2;
   return (
@@ -94,7 +98,7 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
         <button className="chev" aria-expanded={!group.collapsed} aria-label={`${group.collapsed ? 'Expand' : 'Collapse'} ${group.title}`}
           onClick={() => store.updateGroup(group.id, { collapsed: !group.collapsed })}><Icon name="chev" /></button>
         <span className="dot" />
-        {draft === null ? (
+        {ro ? <span style={{ fontWeight: 600 }}>{group.title}</span> : draft === null ? (
           <button className="txt" style={{ width: 'auto', fontWeight: 600 }} onClick={() => setDraft(group.title)} aria-label={`Rename group ${group.title}`}>{group.title}</button>
         ) : (
           <input className="cellinp" style={{ width: 220 }} autoFocus value={draft} aria-label="Group name" onChange={(e) => setDraft(e.target.value)}
@@ -108,7 +112,7 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
         <table className="bt" aria-label={group.title} style={{ minWidth: NAME_MIN + MORE_W + cols.reduce((n, c) => n + COL_W[c.type], 0) }}>
           <colgroup><col />{cols.map((c) => <col key={c.id} style={{ width: COL_W[c.type] }} />)}<col style={{ width: MORE_W }} /></colgroup>
           <thead>
-            <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
+            <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} ro={ro} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
           </thead>
           <tbody>
             {items.length === 0 && (
@@ -118,20 +122,20 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
             )}
             {items.map((item) => (
               <tr key={item.id}>
-                <td className="name"><div className="nm"><NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} />
+                <td className="name"><div className="nm"><NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} ro={ro} />
                   <button className="openbtn" onClick={() => onOpen(item.id)} aria-label={`Open ${item.name}`}>Open</button></div></td>
                 {cols.map((c) => <td key={c.id} className={c.type === 'numbers' ? 'right' : undefined}><Cell col={c} item={item} s={s} /></td>)}
                 <td>
-                  <Popover label={`${item.name} actions`} align="right"
+                  {!ro && <Popover label={`${item.name} actions`} align="right"
                     trigger={({ toggle, ref, open }) => (
                       <button ref={ref} className="btn ghost sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`Actions for ${item.name}`}><Icon name="more" /></button>
                     )}>
                     {(close) => <button role="menuitem" className="opt" onClick={() => { store.archiveItem(item.id); close(); }}><Icon name="trash" /> Delete item</button>}
-                  </Popover>
+                  </Popover>}
                 </td>
               </tr>
             ))}
-            <AddItemRow boardId={boardId} groupId={group.id} span={span} />
+            <AddItemRow boardId={boardId} groupId={group.id} span={span} ro={ro} />
           </tbody>
         </table>
         </div>
@@ -144,12 +148,13 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
   const groups = useMemo(() => s.groups.filter((g) => g.boardId === boardId).sort((a, b) => a.position - b.position), [s.groups, boardId]);
   const cols = useMemo(() => s.columns.filter((c) => c.boardId === boardId).sort((a, b) => a.position - b.position), [s.columns, boardId]);
   const [newGroup, setNewGroup] = useState('');
+  const ro = !canEdit(s);
   return (
     <>
       <div className="toolbar">
         {tools}
         <span className="spacer" />
-        <Popover label="Add column"
+        {!ro && <Popover label="Add column"
           trigger={({ toggle, ref, open }) => (
             <button ref={ref} className="btn sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open}><Icon name="plus" /> Column</button>
           )}>
@@ -163,7 +168,7 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
               ))}
             </>
           )}
-        </Popover>
+        </Popover>}
       </div>
       <div className="boardwrap">
         {groups.length === 0 && (
@@ -176,8 +181,8 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
         <form onSubmit={async (e) => { e.preventDefault(); if (newGroup.trim()) { await store.createGroup(boardId, newGroup.trim()); setNewGroup(''); } }}
           style={{ display: 'flex', gap: 'var(--space-3)', maxWidth: 420 }}>
           <label className="sr-only" htmlFor="new-group">New group name</label>
-          <input id="new-group" className="inp" placeholder="New group name" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
-          <button className="btn" type="submit" disabled={!newGroup.trim()}><Icon name="plus" /> Add group</button>
+          <input id="new-group" className="inp" placeholder="New group name" disabled={ro} value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
+          <button className="btn" type="submit" disabled={ro || !newGroup.trim()}><Icon name="plus" /> Add group</button>
         </form>
       </div>
     </>

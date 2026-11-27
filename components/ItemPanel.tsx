@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { Cell } from './BoardTable';
 import { NameCell } from './Cells';
 import * as store from '@/lib/store';
+import { canEdit } from '@/lib/store';
 import type { State, User } from '@/lib/types';
 
 function ago(iso: string) {
@@ -26,6 +27,7 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
   const item = s.items.find((i) => i.id === itemId);
   const [tab, setTab] = useState<'updates' | 'activity'>('updates');
   const [draft, setDraft] = useState('');
+  const ro = !canEdit(s);
   const closeRef = useRef<HTMLButtonElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const returnTo = useRef<Element | null>(null);
@@ -51,7 +53,7 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
       <aside className="panel" role="dialog" aria-modal="true" aria-label={`Item: ${item.name}`}>
         <header className="panelhead">
           <div style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 'var(--text-lg-size)', lineHeight: 'var(--text-lg-line)' }}>
-            <NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} />
+            <NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} ro={ro} />
           </div>
           <button ref={closeRef} className="btn ghost sm" onClick={onClose} aria-label="Close panel"><Icon name="plus" /><span className="sr-only">Close</span></button>
         </header>
@@ -70,6 +72,7 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
         <div className="panelbody" role="tabpanel">
           {tab === 'updates' && (
             <>
+              {ro ? <p className="stubnote" style={{ marginTop: 0 }}>You have view-only access, so you can read updates but not post them.</p> : (
               <form onSubmit={(e) => { e.preventDefault(); post(); }} className="composer">
                 <label className="sr-only" htmlFor="upd">Write an update</label>
                 <textarea id="upd" ref={taRef} className="inp ta" rows={3} placeholder="Write an update. Use @Name to mention someone."
@@ -82,7 +85,7 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
                   <span className="spacer" />
                   <button className="btn primary sm" type="submit" disabled={!draft.trim()}>Post update</button>
                 </div>
-              </form>
+              </form>)}
               {updates.length === 0 && (
                 <div className="empty" style={{ padding: 'var(--space-8) var(--space-5)' }}>
                   <h2>No updates yet</h2>
@@ -97,7 +100,7 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
                       <span className={`av tone-${a?.tone ?? 'slate'}`} style={{ marginLeft: 0, width: 32, height: 32 }}>{a?.initials}</span>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="meta"><b>{a?.name ?? 'Someone'}</b> <span>{ago(u.createdAt)}</span>
-                          {u.authorId === s.currentUserId && <button className="linkbtn" onClick={() => store.deleteUpdate(u.id)} aria-label="Delete update">Delete</button>}
+                          {u.authorId === s.currentUserId && !ro && <button className="linkbtn" onClick={() => store.deleteUpdate(u.id)} aria-label="Delete update">Delete</button>}
                         </div>
                         <p className="body"><Body text={u.body} users={s.users} /></p>
                       </div>

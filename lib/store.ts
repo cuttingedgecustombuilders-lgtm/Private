@@ -26,9 +26,27 @@ function loadFromStorage() {
 // Load saved data as soon as the module runs in the browser, so pages that only call actions
 // (sign in, onboarding, forms) never write a stale copy over what was saved.
 loadFromStorage();
+// Other tabs write to the same saved copy; pick their changes up so two tabs never drift apart.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    try { state = { ...seed(), ...(JSON.parse(e.newValue) as Partial<State>) } as State; listeners.forEach((l) => l()); } catch { /* ignore */ }
+  });
+}
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);
+}
+
+// Who may change things. Viewers and guests read only. The check lives here, in the data layer,
+// so no screen can skip it; replica-backend moves the same rule into row level security.
+export function canEdit(s: State): boolean {
+  const role = s.members.find((m) => m.userId === s.currentUserId)?.role;
+  return role === 'admin' || role === 'member';
+}
+function editable() { return canEdit(state); }
+export function useCanEdit(): boolean {
+  return canEdit(useStore());
 }
 export function useStore(): State {
   return useSyncExternalStore(subscribe, () => state, () => serverState);
@@ -52,6 +70,7 @@ function limitError(): string | null {
 }
 export type TemplateKind = 'blank' | 'project' | 'pipeline' | 'content';
 export async function createBoard(name: string, tone: Tone = 'teal', kind: TemplateKind = 'blank'): Promise<BoardResult> {
+  if (!editable()) return { ok: false, error: 'You have view-only access, so you cannot create boards.' };
   const err = limitError();
   if (err) return { ok: false, error: err };
   const id = uid('b');
@@ -78,15 +97,22 @@ export async function renameBoard(id: string, name: string) {
   state = { ...state, boards: state.boards.map((b) => (b.id === id ? { ...b, name } : b)) }; emit(); await wait();
 }
 export async function createGroup(boardId: string, title: string): Promise<Group> {
+  if (!editable()) throw new Error('You have view-only access.');
   const pos = Math.max(0, ...state.groups.filter((g) => g.boardId === boardId).map((g) => g.position)) + 1;
   const tones: Tone[] = ['sage', 'sky', 'violet', 'amber', 'rose', 'teal', 'coral'];
   const g: Group = { id: uid('g'), boardId, title, tone: tones[pos % tones.length], position: pos, collapsed: false };
   state = { ...state, groups: [...state.groups, g] }; emit(); await wait(); return g;
 }
 export async function updateGroup(id: string, patch: Partial<Pick<Group, 'title' | 'collapsed'>>) {
+  if (!editable()) return;
   state = { ...state, groups: state.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }; emit(); await wait();
 }
 export async function createItem(boardId: string, groupId: string, name: string): Promise<Item> {
+  if (!editable()) throw new Error('You have view-only access.');
+  return insertItem(boardId, groupId, name);
+}
+// Unguarded: also used for public form answers, which come from people who are not signed in.
+async function insertItem(boardId: string, groupId: string, name: string): Promise<Item> {
   const pos = Math.max(0, ...state.items.filter((i) => i.groupId === groupId).map((i) => i.position)) + 1;
   const item: Item = { id: uid('i'), boardId, groupId, name, position: pos, createdAt: new Date().toISOString() };
   state = { ...state, items: [...state.items, item] };
@@ -94,12 +120,15 @@ export async function createItem(boardId: string, groupId: string, name: string)
   emit(); await wait(); return item;
 }
 export async function renameItem(id: string, name: string) {
+  if (!editable()) return;
   state = { ...state, items: state.items.map((i) => (i.id === id ? { ...i, name } : i)), activity: [...state.activity, log(id, `renamed the item to "${name}"`)] }; emit(); await wait();
 }
 export async function archiveItem(id: string) {
+  if (!editable()) return;
   state = { ...state, items: state.items.filter((i) => i.id !== id) }; emit(); await wait();
 }
 export async function createColumn(boardId: string, type: ColumnType, title: string): Promise<Column> {
+  if (!editable()) throw new Error('You have view-only access.');
   const pos = Math.max(0, ...state.columns.filter((c) => c.boardId === boardId).map((c) => c.position)) + 1;
   const settings = type === 'status'
     ? { labels: [{ id: uid('l'), name: 'Not started', tone: 'slate' as Tone }, { id: uid('l'), name: 'Working on it', tone: 'amber' as Tone }, { id: uid('l'), name: 'Done', tone: 'sage' as Tone }] }
@@ -108,9 +137,11 @@ export async function createColumn(boardId: string, type: ColumnType, title: str
   state = { ...state, columns: [...state.columns, col] }; emit(); await wait(); return col;
 }
 export async function renameColumn(id: string, title: string) {
+  if (!editable()) return;
   state = { ...state, columns: state.columns.map((c) => (c.id === id ? { ...c, title } : c)) }; emit(); await wait();
 }
 export async function deleteColumn(id: string) {
+  if (!editable()) return;
   const cells = { ...state.cells };
   Object.keys(cells).forEach((k) => { if (k.endsWith(`:${id}`)) delete cells[k]; });
   state = { ...state, columns: state.columns.filter((c) => c.id !== id), cells }; emit(); await wait();
@@ -179,9 +210,11 @@ function applyCell(itemId: string, columnId: string, value: CellValue, depth: nu
   if (col.type === 'status' && prev !== value) fire(item.boardId, itemId, { type: 'status_changed', columnId, labelId: typeof value === 'string' ? value : null }, depth);
 }
 export async function setCell(itemId: string, columnId: string, value: CellValue) {
+  if (!editable()) return;
   applyCell(itemId, columnId, value, 0); emit(); await wait();
 }
 export async function addUpdate(itemId: string, body: string): Promise<Update> {
+  if (!editable()) throw new Error('You have view-only access.');
   const mentions = state.users.filter((u) => new RegExp(`@${u.name.split(' ')[0]}\\b`, 'i').test(body)).map((u) => u.id);
   const up: Update = { id: uid('up'), itemId, authorId: state.currentUserId, body, mentions, createdAt: new Date().toISOString() };
   const item = state.items.find((i) => i.id === itemId);
@@ -189,18 +222,22 @@ export async function addUpdate(itemId: string, body: string): Promise<Update> {
   state = { ...state, updates: [...state.updates, up], notifications: [...state.notifications, ...notes] }; emit(); await wait(); return up;
 }
 export async function deleteUpdate(id: string) {
+  if (!editable()) return;
   state = { ...state, updates: state.updates.filter((u) => u.id !== id) }; emit(); await wait();
 }
 
 // ---- automations ----
 export async function createAutomation(boardId: string, name: string, trigger: Trigger, action: Action): Promise<Automation> {
+  if (!editable()) throw new Error('You have view-only access.');
   const a: Automation = { id: uid('a'), boardId, name, enabled: true, trigger, action, runs: 0 };
   state = { ...state, automations: [...state.automations, a] }; emit(); await wait(); return a;
 }
 export async function toggleAutomation(id: string) {
+  if (!editable()) return;
   state = { ...state, automations: state.automations.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)) }; emit(); await wait();
 }
 export async function deleteAutomation(id: string) {
+  if (!editable()) return;
   state = { ...state, automations: state.automations.filter((a) => a.id !== id) }; emit(); await wait();
 }
 // ---- inbox ----
@@ -265,6 +302,7 @@ export async function signUp(name: string, email: string, password: string): Pro
 // ---- public forms ----
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export async function saveForm(boardId: string, patch: Partial<Omit<FormConfig, 'id' | 'boardId' | 'slug'>>): Promise<FormConfig> {
+  if (!editable()) throw new Error('You have view-only access.');
   const existing = state.forms.find((f) => f.boardId === boardId);
   const board = state.boards.find((b) => b.id === boardId)!;
   if (existing) {
@@ -283,7 +321,7 @@ export async function submitForm(slug: string, answers: Record<string, string>, 
   const group = state.groups.filter((g) => g.boardId === f.boardId).sort((a, b) => a.position - b.position)[0];
   if (!group) return { ok: false, error: 'This board has no group to receive answers.' };
   const name = (answers.name ?? '').trim() || 'New request';
-  const item = await createItem(f.boardId, group.id, name);
+  const item = await insertItem(f.boardId, group.id, name);
   for (const q of f.questions) {
     if (q.columnId === 'name') continue;
     const col = state.columns.find((c) => c.id === q.columnId); const raw = (answers[q.columnId] ?? '').trim();

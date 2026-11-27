@@ -1,0 +1,69 @@
+# Bugs: Weekly Horse
+
+Found by the Playwright suite in `e2e/` and by hand while writing it. Every bug below was reproduced, got a failing test first, was fixed, and keeps its test. Build before the fixes: `2274406`. Browser: Chromium 1440px unless noted.
+
+### BUG-001: Row and column "…" menus close the moment they open
+- Severity: S2
+- Flow / case: F01, F03 / F03-H1, F03-E1, F01-H1
+- Screen: S05
+- Steps: 1. Open a board with 6 columns (the table is wider than the window). 2. Click the "…" on a row or a column header.
+- Expected: a menu opens next to the button.
+- Actual: the browser scrolls the table sideways to reveal the button, the menu treated that scroll as "click away" and closed. The first click did nothing. A second click on the same button worked only because the table was already scrolled.
+- Evidence: failing tests F01-H1, F03-H1, F03-E1 ("element was detached from the DOM"); `scroll:tscroll left=106` event logged at open.
+- Cause: the popover closed on any scroll outside itself.
+- Status: fixed in this commit. Menus now render in a portal on the page body and follow their button while scrolling. The first and last table columns are now sticky, so the actions button is always in view.
+
+### BUG-002: Viewers can edit everything
+- Severity: S2 (security rule not enforced)
+- Flow / case: F07 / F07-N2, F11-R1..R3
+- Screen: S05, S06, S08, S12, S19
+- Steps: 1. Switch "Viewing as" to Tess Sorensen (role Viewer). 2. Add an item, change a status, add a column.
+- Expected: a viewer can read and filter, nothing else.
+- Actual: all edits worked. Roles were stored and shown but never checked.
+- Evidence: F07-N2 failed (add-item input enabled).
+- Status: fixed in this commit. The data layer refuses every write from viewers and guests (so no screen can skip it), and the screens show plain text instead of editors, disable add and automate controls, and show a "view-only access" banner. The public form is exempt. `replica-backend` must move the same rule into row level security.
+
+### BUG-003: Two tabs overwrite each other
+- Severity: S2 (silent data loss)
+- Flow / case: F01 / F01-E6
+- Steps: 1. Open the same board in two tabs. 2. Add an item in tab A. 3. Look at tab B, then edit anything in tab B.
+- Expected: tab B shows the new item; edits in B keep it.
+- Actual: tab B never updated, and its next edit saved its old copy over tab A's work.
+- Evidence: F01-E6 failed (item never appeared in tab B within 3s).
+- Status: fixed in this commit. The store listens to the browser's `storage` event and reloads when another tab saves.
+
+### BUG-004: Accessible names do not include the visible text (26 elements on a board)
+- Severity: S3 (WCAG 2.5.3 Label in Name)
+- Flow / case: F01 / F01-A1
+- Screen: S05
+- Actual: buttons showed "Today" or "$1,200" but were named "Due: Nov 27" or "Budget: 1200", so voice-control users saying what they see failed.
+- Evidence: axe `label-content-name-mismatch` (26).
+- Status: fixed in this commit. Every cell button's name now starts with its visible text, with the column name added in hidden text, for example "In progress, Status".
+
+### BUG-005: Calendar declared a grid with no rows
+- Severity: S3
+- Flow / case: F05 / F05-A1
+- Screen: S09
+- Evidence: axe `aria-required-children` (1) and `aria-required-parent` (49).
+- Status: fixed in this commit. The month is a labelled group of plain cells.
+
+### BUG-006: Empty owner cell was read as "Assign Assign, Owner"
+- Severity: S4
+- Screen: S05
+- Found while fixing BUG-004. Fixed in this commit (hidden suffix no longer repeats the visible word). Covered by F04-H1.
+
+### BUG-007: A table cell could scroll its own contents sideways
+- Severity: S4
+- Screen: S05
+- Actual: focusing a button inside a cell shifted the cell's text by a few pixels (`scroll:TD left=6`), because cells were `overflow: hidden`.
+- Status: fixed in this commit (`overflow: clip`).
+
+Earlier, fixed before this pass (already in `build-log.md`): action-only pages overwrote saved data with the seed copy; hidden `select` inflating kanban cards; textarea font; header overflow at 390px.
+
+## To check (not reproduced, not confirmed)
+
+- Firefox and Safari were not run; only Chromium. HTML5 drag was written with `dataTransfer` for Firefox but is untested there.
+- Dragging a kanban card to a lane that starts off screen relies on the browser's edge auto-scroll.
+- Real screen reader pass (VoiceOver, NVDA) has not been done; axe only covers the machine-checkable rules.
+- Slow network and offline behaviour: nothing is fetched yet (fake data layer), so these apply only after the backend pass.
+- Emails, real OAuth, card payments, and daylight-saving date edges need the backend pass first.

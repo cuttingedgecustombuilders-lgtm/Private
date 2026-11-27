@@ -45,13 +45,13 @@ export function Calendar({ boardId, s, view, onOpen }: { boardId: string; s: Sta
         <button className="btn sm" onClick={() => shift(1)} aria-label="Next month"><span style={{ display: 'inline-flex', transform: 'rotate(-90deg)' }}><Icon name="chev" /></span></button>
       </div>
       <div className="card calwrap">
-        <div className="calgrid" role="grid" aria-label={title}>
-          {DOW.map((d) => <div key={d} className="dow" role="columnheader">{d}</div>)}
+        <div className="calgrid" role="group" aria-label={title}>
+          {DOW.map((d) => <div key={d} className="dow">{d}</div>)}
           {days.slice(0, weeks * 7).map((d) => {
             const key = iso(d);
             const list = byDay.get(key) ?? [];
             return (
-              <div key={key} role="gridcell" className={`day${d.getMonth() !== cursor.getMonth() ? ' out' : ''}${key === todayIso ? ' istoday' : ''}`}>
+              <div key={key} className={`day${d.getMonth() !== cursor.getMonth() ? ' out' : ''}${key === todayIso ? ' istoday' : ''}`}>
                 <span className="dn num">{d.getDate()}</span>
                 {list.slice(0, 3).map((i) => {
                   const lab = statusCol?.settings.labels?.find((l) => l.id === s.cells[`${i.id}:${statusCol.id}`]);
