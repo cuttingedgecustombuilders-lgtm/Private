@@ -1,0 +1,169 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { Icon } from './Icon';
+import { Popover } from './Popover';
+import { DateCell, NameCell, NumberCell, PeopleCell, StatusCell, TextCell } from './Cells';
+import * as store from '@/lib/store';
+import type { CellValue, Column, ColumnType, Group, Item, State } from '@/lib/types';
+
+const TYPES: { type: ColumnType; label: string; icon: string }[] = [
+  { type: 'status', label: 'Status', icon: 'check' },
+  { type: 'people', label: 'People', icon: 'user' },
+  { type: 'date', label: 'Date', icon: 'calendar' },
+  { type: 'numbers', label: 'Numbers', icon: 'hash' },
+  { type: 'text', label: 'Text', icon: 'text' },
+];
+const iconFor = (t: ColumnType) => TYPES.find((x) => x.type === t)?.icon ?? 'text';
+
+function Cell({ col, item, s }: { col: Column; item: Item; s: State }) {
+  const value: CellValue = s.cells[`${item.id}:${col.id}`] ?? null;
+  const set = (v: CellValue) => store.setCell(item.id, col.id, v);
+  switch (col.type) {
+    case 'status': return <StatusCell col={col} value={value} onChange={set} />;
+    case 'people': return <PeopleCell col={col} value={value} users={s.users} onChange={set} />;
+    case 'date': {
+      const sc = s.columns.find((c) => c.boardId === item.boardId && c.type === 'status');
+      const lab = sc?.settings.labels?.find((l) => l.id === s.cells[`${item.id}:${sc.id}`]);
+      return <DateCell col={col} value={value} done={lab?.name.toLowerCase() === 'done'} onChange={set} />;
+    }
+    case 'numbers': return <NumberCell col={col} value={value} onChange={set} />;
+    default: return <TextCell col={col} value={value} onChange={set} />;
+  }
+}
+
+function AddItemRow({ boardId, groupId, span }: { boardId: string; groupId: string; span: number }) {
+  const [v, setV] = useState('');
+  return (
+    <tr className="addrow">
+      <td colSpan={span}>
+        <label className="sr-only" htmlFor={`add-${groupId}`}>Add item to this group</label>
+        <input id={`add-${groupId}`} value={v} placeholder="+ Add item" onChange={(e) => setV(e.target.value)}
+          onKeyDown={async (e) => {
+            if (e.key === 'Enter' && v.trim()) { await store.createItem(boardId, groupId, v.trim()); setV(''); }
+            if (e.key === 'Escape') setV('');
+          }} />
+      </td>
+    </tr>
+  );
+}
+
+function ColumnHeader({ col }: { col: Column }) {
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(col.title);
+  return (
+    <th scope="col">
+      <div className="hd">
+        <Icon name={iconFor(col.type)} />
+        {renaming ? (
+          <input className="cellinp" autoFocus value={draft} aria-label="Column name" onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => { setRenaming(false); if (draft.trim()) store.renameColumn(col.id, draft.trim()); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(col.title); setRenaming(false); } }} />
+        ) : <span>{col.title}</span>}
+        <Popover label={`${col.title} column menu`} align="right"
+          trigger={({ toggle, ref, open }) => (
+            <button ref={ref} onClick={toggle} aria-label={`${col.title} column menu`} aria-haspopup="menu" aria-expanded={open}><Icon name="more" /></button>
+          )}>
+          {(close) => (
+            <>
+              <button role="menuitem" className="opt" onClick={() => { setDraft(col.title); setRenaming(true); close(); }}>Rename</button>
+              <button role="menuitem" className="opt" onClick={() => { store.deleteColumn(col.id); close(); }}><Icon name="trash" /> Delete column</button>
+            </>
+          )}
+        </Popover>
+      </div>
+    </th>
+  );
+}
+
+function GroupBlock({ group, cols, s, boardId }: { group: Group; cols: Column[]; s: State; boardId: string }) {
+  const items = s.items.filter((i) => i.groupId === group.id).sort((a, b) => a.position - b.position);
+  const [draft, setDraft] = useState<string | null>(null);
+  const span = cols.length + 2;
+  return (
+    <section className={`card tone-${group.tone}`} aria-label={group.title}>
+      <div className="grp">
+        <button className="chev" aria-expanded={!group.collapsed} aria-label={`${group.collapsed ? 'Expand' : 'Collapse'} ${group.title}`}
+          onClick={() => store.updateGroup(group.id, { collapsed: !group.collapsed })}><Icon name="chev" /></button>
+        <span className="dot" />
+        {draft === null ? (
+          <button className="txt" style={{ width: 'auto', fontWeight: 600 }} onClick={() => setDraft(group.title)} aria-label={`Rename group ${group.title}`}>{group.title}</button>
+        ) : (
+          <input className="cellinp" style={{ width: 220 }} autoFocus value={draft} aria-label="Group name" onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => { if (draft.trim()) store.updateGroup(group.id, { title: draft.trim() }); setDraft(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setDraft(null); }} />
+        )}
+        <span className="ct">{items.length}</span>
+      </div>
+      {!group.collapsed && (
+        <table className="bt" aria-label={group.title}>
+          <colgroup><col style={{ width: '36%' }} />{cols.map((c) => <col key={c.id} />)}<col style={{ width: 44 }} /></colgroup>
+          <thead>
+            <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
+          </thead>
+          <tbody>
+            {items.length === 0 && (
+              <tr><td colSpan={span} style={{ color: 'var(--color-text-subtle)', height: 'var(--layout-row-comfortable)' }}>No items here yet. Type below and press Enter.</td></tr>
+            )}
+            {items.map((item) => (
+              <tr key={item.id}>
+                <td className="name"><div className="nm"><NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} /></div></td>
+                {cols.map((c) => <td key={c.id} className={c.type === 'numbers' ? 'right' : undefined}><Cell col={c} item={item} s={s} /></td>)}
+                <td>
+                  <Popover label={`${item.name} actions`} align="right"
+                    trigger={({ toggle, ref, open }) => (
+                      <button ref={ref} className="btn ghost sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`Actions for ${item.name}`}><Icon name="more" /></button>
+                    )}>
+                    {(close) => <button role="menuitem" className="opt" onClick={() => { store.archiveItem(item.id); close(); }}><Icon name="trash" /> Delete item</button>}
+                  </Popover>
+                </td>
+              </tr>
+            ))}
+            <AddItemRow boardId={boardId} groupId={group.id} span={span} />
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+export function BoardTable({ boardId, s }: { boardId: string; s: State }) {
+  const groups = useMemo(() => s.groups.filter((g) => g.boardId === boardId).sort((a, b) => a.position - b.position), [s.groups, boardId]);
+  const cols = useMemo(() => s.columns.filter((c) => c.boardId === boardId).sort((a, b) => a.position - b.position), [s.columns, boardId]);
+  const [newGroup, setNewGroup] = useState('');
+  return (
+    <>
+      <div className="toolbar">
+        <Popover label="Add column"
+          trigger={({ toggle, ref, open }) => (
+            <button ref={ref} className="btn sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open}><Icon name="plus" /> Column</button>
+          )}>
+          {(close) => (
+            <>
+              <div className="menuhead">Column type</div>
+              {TYPES.map((t) => (
+                <button key={t.type} role="menuitem" className="opt" onClick={async () => { await store.createColumn(boardId, t.type, t.label); close(); }}>
+                  <Icon name={t.icon} /> {t.label}
+                </button>
+              ))}
+            </>
+          )}
+        </Popover>
+      </div>
+      <div className="boardwrap">
+        {groups.length === 0 && (
+          <div className="empty card">
+            <h2>This board is a blank page</h2>
+            <p>Add a group to start sorting work into sections.</p>
+          </div>
+        )}
+        {groups.map((g) => <GroupBlock key={g.id} group={g} cols={cols} s={s} boardId={boardId} />)}
+        <form onSubmit={async (e) => { e.preventDefault(); if (newGroup.trim()) { await store.createGroup(boardId, newGroup.trim()); setNewGroup(''); } }}
+          style={{ display: 'flex', gap: 'var(--space-3)', maxWidth: 420 }}>
+          <label className="sr-only" htmlFor="new-group">New group name</label>
+          <input id="new-group" className="inp" placeholder="New group name" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
+          <button className="btn" type="submit" disabled={!newGroup.trim()}><Icon name="plus" /> Add group</button>
+        </form>
+      </div>
+    </>
+  );
+}

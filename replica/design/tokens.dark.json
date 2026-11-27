@@ -1,0 +1,172 @@
+{
+  "_about": "Dark theme values. Same role names as tokens.json.",
+  "color": {
+    "bg": "#121211",
+    "surface": "#1A1A18",
+    "surface-sunken": "#0D0D0C",
+    "surface-hover": "#232321",
+    "border": "#2B2A27",
+    "border-strong": "#3A3935",
+    "border-input": "#7D786D",
+    "text": "#F2F0EB",
+    "text-muted": "#ABA59A",
+    "text-subtle": "#9A9489",
+    "accent": "#3DBFA3",
+    "accent-hover": "#5BD0B6",
+    "on-accent": "#06201B",
+    "accent-soft": "#14302A",
+    "accent-text": "#7FE0C9",
+    "focus-ring": "#5BD0B6",
+    "danger": "#F2877C",
+    "danger-soft": "#3A1F1C",
+    "success": "#6FD3A0",
+    "warning": "#E8B84F",
+    "warning-soft": "#3A2E12",
+    "label-sage-bg": "#1F3A2C",
+    "label-sage-fg": "#9EDDB7",
+    "label-amber-bg": "#3F3114",
+    "label-amber-fg": "#F2CB78",
+    "label-coral-bg": "#43231E",
+    "label-coral-fg": "#F4A596",
+    "label-sky-bg": "#1E2F45",
+    "label-sky-fg": "#9CC4F0",
+    "label-violet-bg": "#33294A",
+    "label-violet-fg": "#C5B1F0",
+    "label-rose-bg": "#42232F",
+    "label-rose-fg": "#F0A6C3",
+    "label-slate-bg": "#2C2B28",
+    "label-slate-fg": "#CFCBC2",
+    "label-teal-bg": "#1B3532",
+    "label-teal-fg": "#8FD9D0"
+  },
+  "pairs": [
+    [
+      "text",
+      "bg"
+    ],
+    [
+      "text",
+      "surface"
+    ],
+    [
+      "text",
+      "surface-sunken"
+    ],
+    [
+      "text",
+      "surface-hover"
+    ],
+    [
+      "text-muted",
+      "bg"
+    ],
+    [
+      "text-muted",
+      "surface"
+    ],
+    [
+      "text-muted",
+      "surface-sunken"
+    ],
+    [
+      "text-subtle",
+      "bg"
+    ],
+    [
+      "text-subtle",
+      "surface"
+    ],
+    [
+      "on-accent",
+      "accent"
+    ],
+    [
+      "on-accent",
+      "accent-hover"
+    ],
+    [
+      "accent",
+      "bg"
+    ],
+    [
+      "accent-text",
+      "accent-soft"
+    ],
+    [
+      "accent",
+      "surface"
+    ],
+    [
+      "danger",
+      "bg"
+    ],
+    [
+      "danger",
+      "danger-soft"
+    ],
+    [
+      "success",
+      "bg"
+    ],
+    [
+      "warning",
+      "bg"
+    ],
+    [
+      "warning",
+      "warning-soft"
+    ],
+    [
+      "border-input",
+      "bg",
+      "ui"
+    ],
+    [
+      "border-input",
+      "surface",
+      "ui"
+    ],
+    [
+      "focus-ring",
+      "bg",
+      "ui"
+    ],
+    [
+      "focus-ring",
+      "surface",
+      "ui"
+    ],
+    [
+      "label-sage-fg",
+      "label-sage-bg"
+    ],
+    [
+      "label-amber-fg",
+      "label-amber-bg"
+    ],
+    [
+      "label-coral-fg",
+      "label-coral-bg"
+    ],
+    [
+      "label-sky-fg",
+      "label-sky-bg"
+    ],
+    [
+      "label-violet-fg",
+      "label-violet-bg"
+    ],
+    [
+      "label-rose-fg",
+      "label-rose-bg"
+    ],
+    [
+      "label-slate-fg",
+      "label-slate-bg"
+    ],
+    [
+      "label-teal-fg",
+      "label-teal-bg"
+    ]
+  ]
+}

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly Horse design system</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);font-weight:400;font-size:14px;line-height:22px;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+button,input{font-family:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--color-focus-ring);outline-offset:2px;border-radius:var(--radius-sm)}
+.app{display:grid;grid-template-columns:var(--layout-sidebar) 1fr;min-height:100vh}
+/* sidebar */
+.side{background:var(--color-surface-sunken);border-right:1px solid var(--color-border);padding:12px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:8px;font-weight:600;font-size:14.5px;white-space:nowrap;letter-spacing:-.02em}
+.mark{width:24px;height:24px;border-radius:7px;background:var(--color-text);display:grid;place-items:center}
+.mark i{width:10px;height:10px;border-radius:3px;background:var(--color-accent);display:block}
+.search{display:flex;align-items:center;gap:8px;margin:6px 0 10px;padding:0 10px;height:34px;border-radius:var(--radius-md);background:var(--color-surface);box-shadow:var(--shadow-hairline);color:var(--color-text-subtle);font-size:13px}
+.search kbd{margin-left:auto;font:500 11px var(--font-mono);padding:2px 6px;border-radius:5px;background:var(--color-surface-sunken);color:var(--color-text-muted)}
+.sec{font:500 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-subtle);padding:14px 8px 6px}
+.nav{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:var(--radius-md);color:var(--color-text-muted);font-size:13.5px;border:0;background:none;text-align:left;width:100%;transition:background var(--motion-fast) var(--motion-ease)}
+.nav:hover{background:var(--color-surface-hover);color:var(--color-text)}
+.nav[aria-current=page]{background:var(--color-accent-soft);color:var(--color-accent-text);font-weight:500}
+.dot{width:8px;height:8px;border-radius:3px;flex:none}
+svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* main */
+.main{min-width:0;display:flex;flex-direction:column}
+.top{height:var(--layout-header);display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--color-border);background:var(--color-bg)}
+.crumb{color:var(--color-text-subtle);font-size:13px}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:var(--radius-md);border:1px solid var(--color-border-strong);background:var(--color-surface);font-weight:500;font-size:13.5px;transition:all var(--motion-fast) var(--motion-ease)}
+.btn:hover{background:var(--color-surface-hover)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--color-accent);color:var(--color-on-accent);border-color:transparent;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 1px 2px rgba(0,0,0,.2)}
+.btn.primary:hover{background:var(--color-accent-hover)}
+.btn.ghost{border-color:transparent;background:none;color:var(--color-text-muted)}
+.btn.ghost:hover{background:var(--color-surface-hover);color:var(--color-text)}
+.btn.danger{color:var(--color-danger);background:var(--color-danger-soft);border-color:transparent}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.avatars{display:flex}
+.av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 10px var(--font-sans);border:2px solid var(--color-bg);margin-left:-6px}
+.av:first-child{margin-left:0}
+.av.l{width:32px;height:32px;font-size:12px;margin-left:-8px}
+.head{padding:28px 24px 0}
+h1{margin:0;font-size:28px;line-height:34px;letter-spacing:-.02em;font-weight:600}
+.sub{color:var(--color-text-muted);margin-top:4px}
+.tabs{display:flex;gap:4px;padding:18px 24px 0;border-bottom:1px solid var(--color-border)}
+.tab{padding:8px 12px;border:0;background:none;color:var(--color-text-muted);font-weight:500;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:8px;align-items:center}
+.tab[aria-selected=true]{color:var(--color-text);border-color:var(--color-accent)}
+.tab:hover{color:var(--color-text)}
+.tool{height:var(--layout-toolbar);display:flex;align-items:center;gap:8px;padding:0 24px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--radius-md);color:var(--color-text-muted);font-size:13px;border:0;background:none}
+.chip:hover{background:var(--color-surface-hover);color:var(--color-text)}
+.chip.on{background:var(--color-accent-soft);color:var(--color-accent-text)}
+/* board */
+.board{padding:0 24px 24px;overflow:auto}
+.card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);overflow:hidden}
+.grp{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+.grp b{font-weight:600;letter-spacing:-.01em}
+.grp .ct{font:500 11px var(--font-mono);color:var(--color-text-subtle);background:var(--color-surface-sunken);padding:2px 7px;border-radius:99px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+th{position:sticky;top:0;text-align:left;font:500 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--color-text-subtle);padding:8px 12px;background:var(--color-surface-sunken);border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border);white-space:nowrap}
+td{height:var(--layout-row);max-width:0;padding:0 12px;border-bottom:1px solid var(--color-border);white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background var(--motion-fast)}
+tbody tr:hover{background:var(--color-surface-hover)}
+tr.sel{background:var(--color-accent-soft)}
+tr.sel td:first-child{box-shadow:inset 2px 0 var(--color-accent)}
+td.name{font-weight:500}
+td.name>div{display:flex;align-items:center;gap:10px;min-width:0}
+td.name>div>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.cb{width:16px;height:16px;border-radius:var(--radius-xs);border:1.5px solid var(--color-border-input);background:var(--color-surface);flex:none;display:grid;place-items:center}
+.cb.on{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-on-accent)}
+.cb svg{width:11px;height:11px;stroke-width:3}
+.pill{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px 0 8px;border-radius:99px;font-size:12.5px;font-weight:500}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.empty{border:1px dashed var(--color-border-input);color:var(--color-text-subtle);background:none}
+.pill.empty::before{display:none}
+.late{color:var(--color-danger);font-weight:500}
+.late svg{vertical-align:-3px;margin-right:6px}
+.today{color:var(--color-accent-text);font-weight:500}
+.bar{height:6px;width:96px;border-radius:99px;background:var(--color-surface-sunken);display:inline-block;vertical-align:middle;overflow:hidden;box-shadow:inset 0 0 0 1px var(--color-border)}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--color-accent)}
+.add td{color:var(--color-text-subtle)}
+.add:hover td{color:var(--color-text)}
+/* components section */
+.lab{padding:32px 24px 8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.box{padding:20px;display:flex;flex-direction:column;gap:14px}
+.box h3{margin:0;font:600 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-subtle)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.field label{display:block;font-weight:500;font-size:13px;margin-bottom:6px}
+.inp{width:100%;height:36px;padding:0 12px;border-radius:var(--radius-md);border:1px solid var(--color-border-input);background:var(--color-surface);color:var(--color-text);font:inherit;font-size:14px;transition:box-shadow var(--motion-fast)}
+.inp:hover{border-color:var(--color-text-subtle)}
+.inp:focus{outline:0;border-color:var(--color-accent);box-shadow:0 0 0 3px var(--color-accent-soft)}
+.inp.err{border-color:var(--color-danger)}
+.help{font-size:12.5px;color:var(--color-text-muted);margin-top:6px}
+.help.err{color:var(--color-danger)}
+.kan{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:12px;display:flex;flex-direction:column;gap:10px}
+.kan.drag{box-shadow:var(--shadow-raised);transform:rotate(1.2deg)}
+.toast{display:flex;align-items:center;gap:12px;background:var(--color-text);color:var(--color-bg);padding:10px 12px 10px 16px;border-radius:var(--radius-lg);box-shadow:var(--shadow-pop);font-size:13.5px}
+.toast button{margin-left:auto;background:none;border:0;color:var(--color-accent-text);font-weight:600;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.pop{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-pop);padding:6px;width:220px}
+.pop .opt{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:var(--radius-sm);font-size:13.5px}
+.pop .opt:hover,.pop .opt.act{background:var(--color-surface-hover)}
+.sw{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.sw span{height:28px;border-radius:var(--radius-sm);box-shadow:var(--shadow-hairline)}
+.type div{display:flex;align-items:baseline;gap:16px;padding:4px 0;border-bottom:1px solid var(--color-border)}
+.type small{font:500 11px var(--font-mono);color:var(--color-text-subtle);width:72px;flex:none}
+.skel{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--color-surface-sunken),var(--color-surface-hover),var(--color-surface-sunken));background-size:200% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side" aria-label="Workspace">
+  <div class="brand"><span class="mark"><i></i></span>Weekly Horse</div>
+  <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search<kbd>⌘K</kbd></div>
+  <button class="nav"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button class="nav"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>Inbox<span style="margin-left:auto;font:600 11px var(--font-mono);background:var(--color-accent);color:var(--color-on-accent);padding:1px 7px;border-radius:99px">4</span></button>
+  <div class="sec">Studio</div>
+  <button class="nav" aria-current="page"><span class="dot" style="background:var(--color-accent)"></span>Q4 launch plan</button>
+  <button class="nav"><span class="dot" style="background:var(--color-label-amber-fg)"></span>Client onboarding</button>
+  <button class="nav"><span class="dot" style="background:var(--color-label-violet-fg)"></span>Brand refresh</button>
+  <button class="nav"><span class="dot" style="background:var(--color-label-sky-fg)"></span>Roadmap</button>
+  <div class="sec">Dashboards</div>
+  <button class="nav"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>Weekly overview</button>
+  <div class="spacer"></div>
+  <button class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</button>
+</aside>
+<div class="main">
+  <header class="top">
+    <span class="crumb">Studio</span><span class="crumb">/</span><span style="font-weight:500">Q4 launch plan</span>
+    <span class="spacer"></span>
+    <div class="avatars" aria-label="3 people here">
+      <span class="av l" style="background:var(--color-label-sage-bg);color:var(--color-label-sage-fg)">MR</span>
+      <span class="av l" style="background:var(--color-label-violet-bg);color:var(--color-label-violet-fg)">JK</span>
+      <span class="av l" style="background:var(--color-label-amber-bg);color:var(--color-label-amber-fg)">TS</span>
+    </div>
+    <button class="btn"><svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v14"/></svg>Share</button>
+    <button id="theme" class="btn ghost" aria-label="Toggle theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  </header>
+  <div class="head"><h1>Q4 launch plan</h1><div class="sub">Everything shipping before the holiday freeze, in one place.</div></div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Table</button>
+    <button class="tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg>Board</button>
+    <button class="tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Calendar</button>
+    <button class="tab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 6h10M7 12h14M5 18h9"/></svg>Timeline</button>
+  </div>
+  <div class="tool">
+    <button class="btn primary sm"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New item</button>
+    <button class="chip"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filter</button>
+    <button class="chip on"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>Sort · Due date</button>
+    <button class="chip"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Group</button>
+    <span class="spacer"></span>
+    <button class="chip">Density · Default</button>
+  </div>
+  <div class="board">
+    <div class="card">
+      <div class="grp"><span class="dot" style="background:var(--color-label-sage-fg)"></span><b>This sprint</b><span class="ct">5</span></div>
+      <table aria-label="This sprint">
+        <thead><tr><th style="width:40%">Item</th><th>Status</th><th>Owner</th><th>Due</th><th>Progress</th><th class="num" style="text-align:right">Budget</th></tr></thead>
+        <tbody>
+          <tr><td class="name"><div><span class="cb on"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span><span>Finalise pricing page copy</span></div></td><td><span class="pill" style="background:var(--color-label-sage-bg);color:var(--color-label-sage-fg)">Done</span></td><td><div class="avatars"><span class="av" style="background:var(--color-label-sage-bg);color:var(--color-label-sage-fg)">MR</span></div></td><td class="num">Nov 18</td><td><span class="bar"><i style="width:100%"></i></span></td><td class="num" style="text-align:right">$1,200</td></tr>
+          <tr class="sel"><td class="name"><div><span class="cb"></span><span>Record onboarding walkthrough</span></div></td><td><span class="pill" style="background:var(--color-label-amber-bg);color:var(--color-label-amber-fg)">In progress</span></td><td><div class="avatars"><span class="av" style="background:var(--color-label-violet-bg);color:var(--color-label-violet-fg)">JK</span><span class="av" style="background:var(--color-label-sky-bg);color:var(--color-label-sky-fg)">AL</span></div></td><td class="today num">Today</td><td><span class="bar"><i style="width:62%"></i></span></td><td class="num" style="text-align:right">$3,450</td></tr>
+          <tr><td class="name"><div><span class="cb"></span><span>Press kit and partner assets with a very long name that has to truncate gracefully instead of breaking the row</span></div></td><td><span class="pill" style="background:var(--color-label-coral-bg);color:var(--color-label-coral-fg)">Blocked</span></td><td><div class="avatars"><span class="av" style="background:var(--color-label-amber-bg);color:var(--color-label-amber-fg)">TS</span></div></td><td class="late num"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Nov 21</td><td><span class="bar"><i style="width:28%"></i></span></td><td class="num" style="text-align:right">$860</td></tr>
+          <tr><td class="name"><div><span class="cb"></span><span>Legal review of terms</span></div></td><td><span class="pill" style="background:var(--color-label-violet-bg);color:var(--color-label-violet-fg)">In review</span></td><td><div class="avatars"><span class="av" style="background:var(--color-label-rose-bg);color:var(--color-label-rose-fg)">NP</span></div></td><td class="num">Dec 2</td><td><span class="bar"><i style="width:80%"></i></span></td><td class="num" style="text-align:right">$2,000</td></tr>
+          <tr><td class="name"><div><span class="cb"></span><span>Holiday email sequence</span></div></td><td><span class="pill empty">Set status</span></td><td><div class="avatars"></div></td><td class="num" style="color:var(--color-text-subtle)">—</td><td><span class="bar"><i style="width:0"></i></span></td><td class="num" style="text-align:right;color:var(--color-text-subtle)">—</td></tr>
+          <tr class="add"><td colspan="6" style="padding-left:38px">+ Add item</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="lab">
+    <section class="card box"><h3>Buttons</h3>
+      <div class="row"><button class="btn primary">Primary</button><button class="btn">Secondary</button><button class="btn ghost">Ghost</button><button class="btn danger">Delete</button><button class="btn" disabled>Disabled</button></div>
+      <div class="row"><button class="btn primary sm">Small</button><button class="btn sm">Small</button><button class="btn primary" aria-busy="true"><svg viewBox="0 0 24 24" style="animation:sh 0s"><path d="M21 12a9 9 0 1 1-6.2-8.5"/></svg>Saving…</button></div>
+    </section>
+    <section class="card box"><h3>Inputs</h3>
+      <div class="field"><label for="a">Board name</label><input id="a" class="inp" value="Q4 launch plan"><div class="help">Visible to everyone in this workspace.</div></div>
+      <div class="field"><label for="b">Invite by email</label><input id="b" class="inp err" value="jo@studio"><div class="help err">Enter a full address, like jo@studio.com.</div></div>
+    </section>
+    <section class="card box"><h3>Status labels</h3>
+      <div class="row">
+        <span class="pill" style="background:var(--color-label-sage-bg);color:var(--color-label-sage-fg)">Done</span>
+        <span class="pill" style="background:var(--color-label-amber-bg);color:var(--color-label-amber-fg)">Working</span>
+        <span class="pill" style="background:var(--color-label-coral-bg);color:var(--color-label-coral-fg)">Blocked</span>
+        <span class="pill" style="background:var(--color-label-sky-bg);color:var(--color-label-sky-fg)">Planned</span>
+        <span class="pill" style="background:var(--color-label-violet-bg);color:var(--color-label-violet-fg)">Review</span>
+        <span class="pill" style="background:var(--color-label-rose-bg);color:var(--color-label-rose-fg)">Urgent</span>
+        <span class="pill" style="background:var(--color-label-slate-bg);color:var(--color-label-slate-fg)">Parked</span>
+        <span class="pill" style="background:var(--color-label-teal-bg);color:var(--color-label-teal-fg)">Shipped</span>
+      </div>
+      <div class="pop"><div class="opt act"><span class="dot" style="background:var(--color-label-amber-fg)"></span>Working</div><div class="opt"><span class="dot" style="background:var(--color-label-sage-fg)"></span>Done</div><div class="opt"><span class="dot" style="background:var(--color-label-coral-fg)"></span>Blocked</div></div>
+    </section>
+    <section class="card box"><h3>Board card, dragging</h3>
+      <div class="kan drag"><b style="font-weight:600">Record onboarding walkthrough</b><div class="row" style="justify-content:space-between"><span class="pill" style="background:var(--color-label-amber-bg);color:var(--color-label-amber-fg)">In progress</span><span class="today num">Today</span></div><div class="row" style="justify-content:space-between"><div class="avatars"><span class="av" style="background:var(--color-label-violet-bg);color:var(--color-label-violet-fg)">JK</span><span class="av" style="background:var(--color-label-sky-bg);color:var(--color-label-sky-fg)">AL</span></div><span class="bar"><i style="width:62%"></i></span></div></div>
+      <div class="toast"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>Moved to Review<button>Undo</button></div>
+    </section>
+    <section class="card box"><h3>Loading</h3>
+      <div class="skel" style="width:70%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:55%"></div><div class="skel" style="width:80%"></div>
+    </section>
+    <section class="card box type"><h3>Type, Geist</h3>
+      <div><small>display 44</small><span style="font-size:44px;line-height:48px;letter-spacing:-.03em;font-weight:600">Work, ordered</span></div>
+      <div><small>xl 28</small><span style="font-size:28px;line-height:34px;letter-spacing:-.02em;font-weight:600">Q4 launch plan</span></div>
+      <div><small>base 14</small><span>Update status, owner and due date in one pass.</span></div>
+      <div><small>mono</small><span class="num" style="font-family:var(--font-mono)">$12,480.00 · 2026-11-27</span></div>
+    </section>
+    <section class="card box" style="grid-column:1/-1"><h3>Surfaces and ink</h3>
+      <div class="sw" id="sw"></div>
+    </section>
+  </div>
+</div>
+</div>
+<script>
+const names=['bg','surface','surface-sunken','border-strong','text','text-muted','accent','accent-soft'];
+document.getElementById('sw').innerHTML=names.map(n=>`<span title="${n}" style="background:var(--color-${n})"></span>`).join('');
+document.getElementById('theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'};
+</script>
+</body>
+</html>

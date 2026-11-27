@@ -1,0 +1,40 @@
+feature,area,priority,original,clone,notes
+Sign up with email or Google,onboarding,must,yes,no,
+Create workspace,workspaces,must,yes,no,
+Create board,boards,must,yes,no,free plan limit seen in pricing summary
+Groups with colour and collapse,boards,must,yes,no,
+Items with inline rename,boards,must,yes,no,
+Add/rename/delete/reorder columns,columns,must,yes,no,
+Status column with custom labels,columns,must,yes,no,
+People column,columns,must,yes,no,
+Date column,columns,must,yes,no,
+Text and long text columns,columns,must,yes,no,
+Numbers column,columns,must,yes,no,
+Checkbox and dropdown columns,columns,should,yes,no,
+Timeline (date range) column,columns,should,yes,no,
+Files column,columns,should,yes,no,
+Link/email/phone/rating columns,columns,could,yes,no,
+Formula column,columns,could,yes,no,
+Connect boards and mirror columns,columns,could,yes,no,hard: cross-board data
+Drag to reorder items and groups,boards,must,yes,no,
+Filter sort and group-by,boards,must,yes,no,
+Item detail panel with updates feed,items,must,yes,no,
+@mentions and notifications,collaboration,should,yes,no,
+Subitems,items,should,yes,no,
+Activity log per item,items,should,yes,no,
+Kanban view,views,should,yes,no,
+Calendar view,views,should,yes,no,
+Timeline and Gantt view,views,could,yes,no,dependencies are the hard part
+Automations: trigger condition action,automations,should,yes,no,quota per plan in original
+Dashboard with chart and numbers widgets,dashboards,could,yes,no,
+Invite members to a board or workspace,sharing,must,yes,no,
+Roles and guest access,sharing,should,yes,no,gated to paid plans in original per review
+WorkForms public intake form,forms,could,yes,no,
+Realtime presence and live updates,collaboration,should,yes,no,
+Search across boards,navigation,should,yes,no,
+Plans and billing with seats,billing,could,yes,no,
+Integrations marketplace,integrations,could,yes,skip,partner ecosystem not rebuildable
+Native mobile apps,platform,could,yes,skip,out of scope for web slice
+SSO and enterprise audit,admin,could,yes,skip,enterprise governance deferred
+AI columns and assistant,ai,could,yes,skip,out of scope
+CRM and dev products,products,could,yes,skip,separate products
