@@ -1,15 +1,15 @@
 feature,area,priority,original,clone,notes
 Sign up with email or Google,onboarding,must,yes,no,
-Create workspace,workspaces,must,yes,no,
-Create board,boards,must,yes,no,free plan limit seen in pricing summary
-Groups with colour and collapse,boards,must,yes,no,
-Items with inline rename,boards,must,yes,no,
-Add/rename/delete/reorder columns,columns,must,yes,no,
-Status column with custom labels,columns,must,yes,no,
-People column,columns,must,yes,no,
-Date column,columns,must,yes,no,
-Text and long text columns,columns,must,yes,no,
-Numbers column,columns,must,yes,no,
+Create workspace,workspaces,must,yes,partial,"one seeded workspace, no create UI"
+Create board,boards,must,yes,partial,"free plan limit seen in pricing summary; name only, default groups/columns; no plan limit yet; fake data layer"
+Groups with colour and collapse,boards,must,yes,yes,colour is automatic; no colour picker yet
+Items with inline rename,boards,must,yes,yes,
+Add/rename/delete/reorder columns,columns,must,yes,partial,"add, rename, delete done; reorder missing"
+Status column with custom labels,columns,must,yes,partial,status works with 3-5 preset labels; label editor missing
+People column,columns,must,yes,yes,multi-select popover
+Date column,columns,must,yes,yes,native date input; overdue and today styling
+Text and long text columns,columns,must,yes,partial,single-line text only
+Numbers column,columns,must,yes,yes,"unit prefix, tabular figures"
 Checkbox and dropdown columns,columns,should,yes,no,
 Timeline (date range) column,columns,should,yes,no,
 Files column,columns,should,yes,no,
@@ -31,7 +31,7 @@ Invite members to a board or workspace,sharing,must,yes,no,
 Roles and guest access,sharing,should,yes,no,gated to paid plans in original per review
 WorkForms public intake form,forms,could,yes,no,
 Realtime presence and live updates,collaboration,should,yes,no,
-Search across boards,navigation,should,yes,no,
+Search across boards,navigation,should,yes,partial,button present but disabled
 Plans and billing with seats,billing,could,yes,no,
 Integrations marketplace,integrations,could,yes,skip,partner ecosystem not rebuildable
 Native mobile apps,platform,could,yes,skip,out of scope for web slice

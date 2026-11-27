@@ -39,7 +39,7 @@ export function StatusCell({ col, value, onChange }: { col: Column; value: CellV
   return (
     <Popover label={`${col.title} options`}
       trigger={({ open, toggle, ref }) => (
-        <button ref={ref} className={`pill tone-${cur?.tone ?? 'slate'}${cur ? '' : ' empty'}`} onClick={toggle}
+        <button ref={ref} className={`pill tone-${cur?.tone ?? 'slate'}${cur ? '' : ' unset'}`} onClick={toggle}
           aria-haspopup="menu" aria-expanded={open} aria-label={`${col.title}: ${cur?.name ?? 'not set'}`}>
           {cur?.name ?? 'Set status'}
         </button>

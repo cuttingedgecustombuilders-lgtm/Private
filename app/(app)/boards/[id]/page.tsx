@@ -26,7 +26,7 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
         <button className="btn" disabled title="Sharing arrives in a later pass"><Icon name="share" /> Share</button>
       </header>
       <div className="boardhead">
-        <h1 style={{ margin: 0, fontSize: 'var(--text-xl)', lineHeight: '34px', letterSpacing: '-.02em', fontWeight: 600 }}>{board.name}</h1>
+        <h1 style={{ margin: 0, fontSize: 'var(--text-xl-size)', lineHeight: '34px', letterSpacing: '-.02em', fontWeight: 600 }}>{board.name}</h1>
         {board.description && <div className="sub">{board.description}</div>}
       </div>
       <div className="tabs" role="tablist" aria-label="Views">

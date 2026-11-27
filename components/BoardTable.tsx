@@ -13,6 +13,10 @@ const TYPES: { type: ColumnType; label: string; icon: string }[] = [
   { type: 'numbers', label: 'Numbers', icon: 'hash' },
   { type: 'text', label: 'Text', icon: 'text' },
 ];
+// Column widths in px (layout config, not colour/spacing tokens). The item column takes the rest.
+const COL_W: Record<ColumnType, number> = { status: 150, people: 130, date: 120, numbers: 130, text: 200 };
+const NAME_MIN = 280;
+const MORE_W = 48;
 const iconFor = (t: ColumnType) => TYPES.find((x) => x.type === t)?.icon ?? 'text';
 
 function Cell({ col, item, s }: { col: Column; item: Item; s: State }) {
@@ -95,8 +99,9 @@ function GroupBlock({ group, cols, s, boardId }: { group: Group; cols: Column[];
         <span className="ct">{items.length}</span>
       </div>
       {!group.collapsed && (
-        <table className="bt" aria-label={group.title}>
-          <colgroup><col style={{ width: '36%' }} />{cols.map((c) => <col key={c.id} />)}<col style={{ width: 44 }} /></colgroup>
+        <div className="tscroll" tabIndex={0} role="region" aria-label={`${group.title} table, scrollable`}>
+        <table className="bt" aria-label={group.title} style={{ minWidth: NAME_MIN + MORE_W + cols.reduce((n, c) => n + COL_W[c.type], 0) }}>
+          <colgroup><col />{cols.map((c) => <col key={c.id} style={{ width: COL_W[c.type] }} />)}<col style={{ width: MORE_W }} /></colgroup>
           <thead>
             <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
           </thead>
@@ -121,6 +126,7 @@ function GroupBlock({ group, cols, s, boardId }: { group: Group; cols: Column[];
             <AddItemRow boardId={boardId} groupId={group.id} span={span} />
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );
