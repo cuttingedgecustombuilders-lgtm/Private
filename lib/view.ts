@@ -36,7 +36,7 @@ export function applyView(items: Item[], s: State, cols: Column[], v: ViewSettin
     const key = (i: Item) => {
       const x = s.cells[`${i.id}:${sc.id}`];
       if (sc.type === 'status') return sc.settings.labels?.findIndex((l) => l.id === x) ?? -1;
-      if (Array.isArray(x)) return s.users.find((u) => u.id === x[0])?.name ?? '';
+      if (Array.isArray(x)) return sc.type === 'timeline' ? x[0] ?? '' : s.users.find((u) => u.id === x[0])?.name ?? '';
       return x ?? '';
     };
     const dir = v.sortDir === 'asc' ? 1 : -1;

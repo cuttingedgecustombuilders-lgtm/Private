@@ -18,24 +18,25 @@ export function seed(): State {
     { id: 'c-status', boardId: b, type: 'status' as const, title: 'Status', settings: { labels }, position: 1 },
     { id: 'c-owner', boardId: b, type: 'people' as const, title: 'Owner', settings: {}, position: 2 },
     { id: 'c-due', boardId: b, type: 'date' as const, title: 'Due', settings: {}, position: 3 },
+    { id: 'c-time', boardId: b, type: 'timeline' as const, title: 'Timeline', settings: {}, position: 3.5 },
     { id: 'c-budget', boardId: b, type: 'numbers' as const, title: 'Budget', settings: { unit: '$' }, position: 4 },
     { id: 'c-notes', boardId: b, type: 'text' as const, title: 'Notes', settings: {}, position: 5 },
   ];
   const items: State['items'] = [];
   const cells: State['cells'] = {};
   const add = (id: string, groupId: string, pos: number, name: string,
-    status: string | null, owners: string[], due: string | null, budget: number | null, notes = '') => {
+    status: string | null, owners: string[], due: string | null, budget: number | null, notes = '', range: string[] | null = null) => {
     items.push({ id, boardId: b, groupId, name, position: pos, createdAt: '2026-11-01T09:00:00Z' });
     cells[`${id}:c-status`] = status; cells[`${id}:c-owner`] = owners; cells[`${id}:c-due`] = due;
-    cells[`${id}:c-budget`] = budget; cells[`${id}:c-notes`] = notes;
+    cells[`${id}:c-budget`] = budget; cells[`${id}:c-time`] = range; cells[`${id}:c-notes`] = notes;
   };
-  add('i1', 'g1', 1, 'Finalise pricing page copy', 'l-done', ['u1'], '2026-11-18', 1200, 'Signed off by Maya');
-  add('i2', 'g1', 2, 'Record onboarding walkthrough', 'l-work', ['u2', 'u3'], '2026-11-27', 3450);
-  add('i3', 'g1', 3, 'Press kit and partner assets with a very long name that has to truncate gracefully instead of breaking the row', 'l-block', ['u4'], '2026-11-21', 860, 'Waiting on logos');
-  add('i4', 'g1', 4, 'Legal review of terms', 'l-review', ['u5'], '2026-12-02', 2000);
+  add('i1', 'g1', 1, 'Finalise pricing page copy', 'l-done', ['u1'], '2026-11-18', 1200, 'Signed off by Maya', ['2026-11-09', '2026-11-18']);
+  add('i2', 'g1', 2, 'Record onboarding walkthrough', 'l-work', ['u2', 'u3'], '2026-11-27', 3450, '', ['2026-11-23', '2026-11-30']);
+  add('i3', 'g1', 3, 'Press kit and partner assets with a very long name that has to truncate gracefully instead of breaking the row', 'l-block', ['u4'], '2026-11-21', 860, 'Waiting on logos', ['2026-11-12', '2026-11-24']);
+  add('i4', 'g1', 4, 'Legal review of terms', 'l-review', ['u5'], '2026-12-02', 2000, '', ['2026-11-26', '2026-12-02']);
   add('i5', 'g1', 5, 'Holiday email sequence', null, [], null, null);
-  add('i6', 'g2', 1, 'Plan January roadmap offsite', 'l-plan', ['u1', 'u2'], '2026-12-15', 5200);
-  add('i7', 'g2', 2, 'Customer interview round three', 'l-plan', ['u3'], '2026-12-10', null);
+  add('i6', 'g2', 1, 'Plan January roadmap offsite', 'l-plan', ['u1', 'u2'], '2026-12-15', 5200, '', ['2026-12-07', '2026-12-15']);
+  add('i7', 'g2', 2, 'Customer interview round three', 'l-plan', ['u3'], '2026-12-10', null, '', ['2026-12-01', '2026-12-10']);
   add('i8', 'g3', 1, 'Ship board templates', 'l-done', ['u2'], '2026-10-30', 900);
 
   return {
@@ -62,6 +63,9 @@ export function seed(): State {
     items,
     cells,
     plan: 'free',
+    seats: 5,
+    annual: true,
+    forms: [],
     members: [
       { id: 'm1', userId: 'u1', email: 'maya@studio.example', role: 'admin', pending: false },
       { id: 'm2', userId: 'u2', email: 'jon@studio.example', role: 'member', pending: false },

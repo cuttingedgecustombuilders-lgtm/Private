@@ -3,9 +3,9 @@
 // replica/architecture.md, so swapping in Supabase (replica-backend) changes no screen code.
 import { useSyncExternalStore } from 'react';
 import { seed } from './seed';
-import type { Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
+import type { FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
-const KEY = 'weekly-horse:v1';
+const KEY = 'weekly-horse:v2';
 let state: State = seed();
 const serverState = state;
 const listeners = new Set<() => void>();
@@ -15,15 +15,19 @@ function emit() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
   listeners.forEach((l) => l());
 }
+function loadFromStorage() {
+  if (loaded || typeof window === 'undefined') return;
+  loaded = true;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) state = { ...seed(), ...(JSON.parse(raw) as Partial<State>) } as State;
+  } catch { /* ignore corrupt or unavailable storage */ }
+}
+// Load saved data as soon as the module runs in the browser, so pages that only call actions
+// (sign in, onboarding, forms) never write a stale copy over what was saved.
+loadFromStorage();
 function subscribe(l: () => void) {
   listeners.add(l);
-  if (!loaded && typeof window !== 'undefined') {
-    loaded = true;
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) { state = { ...seed(), ...(JSON.parse(raw) as Partial<State>) } as State; queueMicrotask(() => listeners.forEach((x) => x())); }
-    } catch { /* ignore corrupt storage */ }
-  }
   return () => listeners.delete(l);
 }
 export function useStore(): State {
@@ -34,20 +38,41 @@ const wait = () => Promise.resolve();
 
 export async function resetDemo() { state = seed(); emit(); await wait(); }
 
-export async function createBoard(name: string, tone: Tone = 'teal'): Promise<Board> {
+export const FREE_BOARD_LIMIT = 3;
+export const PLAN_INFO: Record<Plan, { name: string; seatPrice: number; boards: number | null; runs: number; guests: boolean; blurb: string }> = {
+  free: { name: 'Free', seatPrice: 0, boards: FREE_BOARD_LIMIT, runs: 250, guests: false, blurb: 'For trying it out with a small crew.' },
+  basic: { name: 'Starter', seatPrice: 8, boards: null, runs: 1000, guests: true, blurb: 'Unlimited boards for a growing team.' },
+  standard: { name: 'Team', seatPrice: 14, boards: null, runs: 25000, guests: true, blurb: 'More automation and every view.' },
+  pro: { name: 'Studio', seatPrice: 22, boards: null, runs: 250000, guests: true, blurb: 'Heavy automation and priority help.' },
+};
+type BoardResult = { ok: true; board: Board } | { ok: false; error: string };
+function limitError(): string | null {
+  const lim = PLAN_INFO[state.plan].boards;
+  return lim !== null && state.boards.length >= lim ? `The ${PLAN_INFO[state.plan].name} plan allows ${lim} boards. Upgrade to add more.` : null;
+}
+export type TemplateKind = 'blank' | 'project' | 'pipeline' | 'content';
+export async function createBoard(name: string, tone: Tone = 'teal', kind: TemplateKind = 'blank'): Promise<BoardResult> {
+  const err = limitError();
+  if (err) return { ok: false, error: err };
   const id = uid('b');
   const board: Board = { id, workspaceId: 'w1', name, description: '', tone };
-  const groupId = uid('g');
-  const statusCol: Column = { id: uid('c'), boardId: id, type: 'status', title: 'Status', position: 1,
-    settings: { labels: [
-      { id: uid('l'), name: 'Not started', tone: 'slate' }, { id: uid('l'), name: 'Working on it', tone: 'amber' },
-      { id: uid('l'), name: 'Done', tone: 'sage' }] } };
+  const L = (n: string, t: Tone) => ({ id: uid('l'), name: n, tone: t });
+  const labelsFor = kind === 'pipeline' ? [L('New lead', 'sky'), L('Talking', 'amber'), L('Proposal sent', 'violet'), L('Won', 'sage'), L('Lost', 'coral')]
+    : kind === 'content' ? [L('Idea', 'slate'), L('Drafting', 'amber'), L('In review', 'violet'), L('Scheduled', 'sky'), L('Published', 'sage')]
+    : [L('Not started', 'slate'), L('Working on it', 'amber'), L('Stuck', 'coral'), L('Done', 'sage')];
+  const groupTitles = kind === 'pipeline' ? ['Active deals', 'Closed'] : kind === 'content' ? ['This month', 'Backlog'] : kind === 'project' ? ['To do', 'In progress', 'Done'] : ['First group'];
+  const tones: Tone[] = ['sky', 'amber', 'sage', 'violet'];
+  const cols: Column[] = [
+    { id: uid('c'), boardId: id, type: 'status', title: kind === 'pipeline' ? 'Stage' : 'Status', settings: { labels: labelsFor }, position: 1 },
+    { id: uid('c'), boardId: id, type: 'people', title: kind === 'pipeline' ? 'Rep' : 'Owner', settings: {}, position: 2 },
+    { id: uid('c'), boardId: id, type: 'date', title: kind === 'pipeline' ? 'Close date' : kind === 'content' ? 'Publish date' : 'Due', settings: {}, position: 3 },
+    ...(kind === 'pipeline' ? [{ id: uid('c'), boardId: id, type: 'numbers' as const, title: 'Deal value', settings: { unit: '$' }, position: 4 }] : []),
+    ...(kind === 'project' ? [{ id: uid('c'), boardId: id, type: 'timeline' as const, title: 'Timeline', settings: {}, position: 4 }] : []),
+  ];
   state = { ...state, boards: [...state.boards, board],
-    groups: [...state.groups, { id: groupId, boardId: id, title: 'First group', tone: 'sky', position: 1, collapsed: false }],
-    columns: [...state.columns, statusCol,
-      { id: uid('c'), boardId: id, type: 'people', title: 'Owner', settings: {}, position: 2 },
-      { id: uid('c'), boardId: id, type: 'date', title: 'Due', settings: {}, position: 3 }] };
-  emit(); await wait(); return board;
+    groups: [...state.groups, ...groupTitles.map((title, i) => ({ id: uid('g'), boardId: id, title, tone: tones[i % tones.length], position: i + 1, collapsed: false }))],
+    columns: [...state.columns, ...cols] };
+  emit(); await wait(); return { ok: true, board };
 }
 export async function renameBoard(id: string, name: string) {
   state = { ...state, boards: state.boards.map((b) => (b.id === id ? { ...b, name } : b)) }; emit(); await wait();
@@ -199,4 +224,72 @@ export async function setMemberRole(id: string, role: Role) {
 }
 export async function removeMember(id: string) {
   state = { ...state, members: state.members.filter((m) => m.id !== id) }; emit(); await wait();
+}
+
+// ---- profile, workspace, plan ----
+export async function updateProfile(name: string) {
+  const n = name.trim(); if (!n) return;
+  const initials = n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  state = { ...state, users: state.users.map((u) => (u.id === state.currentUserId ? { ...u, name: n, initials } : u)) }; emit(); await wait();
+}
+export async function renameWorkspace(name: string) {
+  const n = name.trim(); if (!n) return;
+  state = { ...state, workspaces: state.workspaces.map((w, i) => (i === 0 ? { ...w, name: n } : w)) }; emit(); await wait();
+}
+export async function setPlan(plan: Plan, seats: number, annual: boolean) {
+  state = { ...state, plan, seats, annual }; emit(); await wait();
+}
+// ---- sign in (demo only: no real credentials are checked) ----
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+type AuthResult = { ok: true } | { ok: false; field: 'email' | 'password' | 'name' | 'form'; error: string };
+export async function signIn(email: string, password: string): Promise<AuthResult> {
+  if (!EMAIL_RE.test(email.trim())) return { ok: false, field: 'email', error: 'Enter a full address, like name@company.com.' };
+  if (password.length < 8) return { ok: false, field: 'password', error: 'Passwords have at least 8 characters.' };
+  const m = state.members.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.userId);
+  if (!m) return { ok: false, field: 'form', error: 'No account uses that email. Check the spelling or create one.' };
+  state = { ...state, currentUserId: m.userId! }; emit(); await wait(); return { ok: true };
+}
+export async function signUp(name: string, email: string, password: string): Promise<AuthResult> {
+  if (!name.trim()) return { ok: false, field: 'name', error: 'Tell us what to call you.' };
+  if (!EMAIL_RE.test(email.trim())) return { ok: false, field: 'email', error: 'Enter a full address, like name@company.com.' };
+  if (password.length < 8) return { ok: false, field: 'password', error: 'Passwords have at least 8 characters.' };
+  if (state.members.some((x) => x.email.toLowerCase() === email.trim().toLowerCase())) return { ok: false, field: 'email', error: 'That email already has an account. Try signing in.' };
+  const id = uid('u');
+  const initials = name.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  const tones: Tone[] = ['sage', 'violet', 'sky', 'amber', 'rose', 'teal'];
+  state = { ...state, currentUserId: id,
+    users: [...state.users, { id, name: name.trim(), initials, tone: tones[state.users.length % tones.length] }],
+    members: [...state.members, { id: uid('m'), userId: id, email: email.trim().toLowerCase(), role: 'member', pending: false }] };
+  emit(); await wait(); return { ok: true };
+}
+// ---- public forms ----
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export async function saveForm(boardId: string, patch: Partial<Omit<FormConfig, 'id' | 'boardId' | 'slug'>>): Promise<FormConfig> {
+  const existing = state.forms.find((f) => f.boardId === boardId);
+  const board = state.boards.find((b) => b.id === boardId)!;
+  if (existing) {
+    const f = { ...existing, ...patch };
+    state = { ...state, forms: state.forms.map((x) => (x.id === f.id ? f : x)) }; emit(); await wait(); return f;
+  }
+  const f: FormConfig = { id: uid('f'), boardId, slug: `${slugify(board.name)}-${uid('').slice(1, 5)}`, title: `Send a request to ${board.name}`, intro: 'Tell us what you need and we will add it to the board.',
+    enabled: true, questions: [{ columnId: 'name', label: 'What do you need?', required: true }], ...patch };
+  state = { ...state, forms: [...state.forms, f] }; emit(); await wait(); return f;
+}
+export async function submitForm(slug: string, answers: Record<string, string>, honeypot: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const f = state.forms.find((x) => x.slug === slug);
+  if (!f || !f.enabled) return { ok: false, error: 'This form is not accepting answers right now.' };
+  if (honeypot) return { ok: true }; // bots fill hidden fields; pretend success, store nothing
+  for (const q of f.questions) if (q.required && !(answers[q.columnId] ?? '').trim()) return { ok: false, error: `Please answer "${q.label}".` };
+  const group = state.groups.filter((g) => g.boardId === f.boardId).sort((a, b) => a.position - b.position)[0];
+  if (!group) return { ok: false, error: 'This board has no group to receive answers.' };
+  const name = (answers.name ?? '').trim() || 'New request';
+  const item = await createItem(f.boardId, group.id, name);
+  for (const q of f.questions) {
+    if (q.columnId === 'name') continue;
+    const col = state.columns.find((c) => c.id === q.columnId); const raw = (answers[q.columnId] ?? '').trim();
+    if (!col || !raw) continue;
+    const val: CellValue = col.type === 'numbers' ? (Number.isNaN(Number(raw)) ? null : Number(raw)) : col.type === 'status' ? raw : raw;
+    applyCell(item.id, col.id, val, 0);
+  }
+  emit(); await wait(); return { ok: true };
 }

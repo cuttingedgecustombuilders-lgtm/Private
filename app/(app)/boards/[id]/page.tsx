@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { BoardTable } from '@/components/BoardTable';
 import { FilterBar } from '@/components/FilterBar';
 import { AutomationsPanel } from '@/components/AutomationsPanel';
+import { FormPanel } from '@/components/FormPanel';
 import { SharePanel } from '@/components/SharePanel';
 import { ItemPanel } from '@/components/ItemPanel';
 import { Kanban } from '@/components/Kanban';
 import { Calendar } from '@/components/Calendar';
+import { Timeline } from '@/components/Timeline';
 import { emptyView, type ViewSettings } from '@/lib/view';
 import { Icon } from '@/components/Icon';
 import { useStore } from '@/lib/store';
@@ -16,10 +18,10 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   const { id } = use(params);
   const s = useStore();
   const board = s.boards.find((b) => b.id === id);
-  const [tab, setTab] = useState<'table' | 'kanban' | 'calendar'>('table');
+  const [tab, setTab] = useState<'table' | 'kanban' | 'calendar' | 'timeline'>('table');
   const [view, setView] = useState<ViewSettings>(emptyView);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | 'share' | 'automations'>(null);
+  const [dialog, setDialog] = useState<null | 'share' | 'automations' | 'form'>(null);
   useEffect(() => { const q = new URLSearchParams(window.location.search).get('item'); if (q) setOpenId(q); }, [id]);
   if (!board) {
     return (
@@ -36,6 +38,7 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
         <span className="crumb hide-sm">{s.workspaces[0]?.name}</span><span className="crumb hide-sm">/</span><span className="crumbname">{board.name}</span>
         <span className="spacer" />
         <button className="btn" onClick={() => setDialog('automations')}><Icon name="bell" /> Automate{s.automations.filter((a) => a.boardId === board.id && a.enabled).length > 0 && <span className="ct2 num">{s.automations.filter((a) => a.boardId === board.id && a.enabled).length}</span>}</button>
+        <button className="btn" onClick={() => setDialog('form')}><Icon name="text" /> Form</button>
         <button className="btn" onClick={() => setDialog('share')}><Icon name="share" /> Share</button>
       </header>
       <div className="boardhead">
@@ -43,10 +46,9 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
         {board.description && <div className="sub">{board.description}</div>}
       </div>
       <div className="tabs" role="tablist" aria-label="Views">
-        {([['table', 'table', 'Table'], ['kanban', 'kanban', 'Board'], ['calendar', 'calendar', 'Calendar']] as const).map(([k, icon, label]) => (
+        {([['table', 'table', 'Table'], ['kanban', 'kanban', 'Board'], ['calendar', 'calendar', 'Calendar'], ['timeline', 'timeline', 'Timeline']] as const).map(([k, icon, label]) => (
           <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><Icon name={icon} /> {label}</button>
         ))}
-        <button className="tab" role="tab" aria-selected="false" aria-disabled="true" title="Coming soon"><Icon name="timeline" /> Timeline</button>
       </div>
       {(() => {
         const cols = s.columns.filter((c) => c.boardId === board.id).sort((a, b) => a.position - b.position);
@@ -55,10 +57,11 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
         return (
           <>
             <div className="toolbar">{tools}</div>
-            {tab === 'kanban' ? <Kanban boardId={board.id} s={s} view={view} onOpen={setOpenId} /> : <Calendar boardId={board.id} s={s} view={view} onOpen={setOpenId} />}
+            {tab === 'kanban' ? <Kanban boardId={board.id} s={s} view={view} onOpen={setOpenId} /> : tab === 'calendar' ? <Calendar boardId={board.id} s={s} view={view} onOpen={setOpenId} /> : <Timeline boardId={board.id} s={s} view={view} onOpen={setOpenId} />}
           </>
         );
       })()}
+      {dialog === 'form' && <FormPanel boardId={board.id} s={s} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <SharePanel s={s} onClose={() => setDialog(null)} />}
       {dialog === 'automations' && <AutomationsPanel boardId={board.id} s={s} onClose={() => setDialog(null)} />}
       {openId && <ItemPanel itemId={openId} s={s} onClose={() => setOpenId(null)} />}

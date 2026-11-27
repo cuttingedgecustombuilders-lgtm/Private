@@ -17,8 +17,14 @@ Data layer: in-memory store with localStorage persistence (`lib/store.ts`). Asyn
 | S14 Dashboard | 2026-11-27 | partial | user-built widgets, saved layouts, line charts over time | charts are single-series bars in the accent colour with every row labelled; a multi-colour status palette failed the dataviz CVD check, so status identity rides on the row labels |
 | S15 Share | 2026-11-27 | partial | board-level sharing, real email, role enforcement | admin-only invites, pending state, duplicate and format errors, guests locked on Free plan |
 | S16 Inbox | 2026-11-27 | done | email and push delivery, filters | unread state, mark all read, click opens the item panel via ?item= |
-| S07 Column menu | 2026-11-27 | partial | only 5 of 17 column types (status, people, date, numbers, text) | |
-| S01 Login, S02 Onboarding, S10 Timeline, S13 Integrations (out of scope), S17 Settings, S18 Billing, S19 Forms | 2026-11-27 | stub | everything | routed placeholders only (S13 is out of scope) |
+| S01 Login | 2026-11-27 | partial | Google sign-in, password reset, real session | sign in and sign up, inline errors tied to fields, show/hide password; demo only, no real credentials |
+| S02 Onboarding | 2026-11-27 | done | skippable step 1, richer templates | three steps: use case, names, invites; creates a board from a template; stops with a message when the plan's board limit is reached |
+| S10 Timeline | 2026-11-27 | partial | drag to resize or move, dependencies, zoom levels, group rows | bars from a new Timeline column type, sorted by start, today marker, keyboard-focusable bars with full text labels |
+| S17 Settings | 2026-11-27 | partial | members tab, notification preferences, delete account | profile name, workspace name (admins), light/dark/system theme saved and applied before first paint |
+| S18 Billing | 2026-11-27 | partial | real payments, invoices, proration | own plan names and prices, yearly or monthly, seats floor at people already here, confirm dialog, downgrade blocked when over the board limit |
+| S19 Forms | 2026-11-27 | partial | file upload, captcha, branding, conditional questions | builder in a dialog (questions, required, pause, copy link) plus the public page with validation, honeypot, thank-you and closed states |
+| S07 Column menu | 2026-11-27 | partial | only 6 of 17 column types (status, people, date, timeline, numbers, text) | |
+| S13 Integrations (out of scope) | 2026-11-27 | stub | everything | routed placeholders only (S13 is out of scope) |
 
 Harder than expected: the typed-cell edit/popover pattern and keeping popovers unclipped inside a horizontally scrolling table. A single `Popover` primitive now covers every cell. Also hit and fixed three bugs found through screenshots (invalid `font-size` from a shorthand token, a class-name clash between the empty pill and the empty state, and sr-only text widening the page at 390px).
 
@@ -27,3 +33,5 @@ Not done: the "definition of done" items for keyboard-only full flow are verifie
 Second pass: found by tests, not by eye: HTML5 drag needs `dataTransfer.setData` for Firefox; popovers inside a scrolling table must be position:fixed; a hidden `<select>` kept taking card height until it was moved out of flow. Kanban lanes extend past the viewport, so a mouse drag to an off-screen lane relies on the browser's edge auto-scroll.
 
 Third pass: added a "Viewing as" switcher in the sidebar so notifications, roles and assignments can be tried from several people's seats. It is demo scaffolding and goes away with real auth. Roles are stored and editable but do not yet restrict editing; `replica-backend` enforces them through row level security.
+
+Fourth pass: a real bug surfaced by the onboarding test. Pages that only call actions (sign in, onboarding, public forms) never subscribed to the store, so they worked on the seed copy and overwrote saved data on their first write. The store now loads saved data when the module starts in the browser. Also changed: storage key bumped to v2 (older saved demo data is discarded), and every new-user path respects the Free plan's 3-board limit, so the seeded workspace is already at its limit until you upgrade in Settings.

@@ -1,7 +1,7 @@
 feature,area,priority,original,clone,notes
-Sign up with email or Google,onboarding,must,yes,no,
-Create workspace,workspaces,must,yes,partial,"one seeded workspace, no create UI"
-Create board,boards,must,yes,partial,"free plan limit seen in pricing summary; name only, default groups/columns; no plan limit yet; fake data layer"
+Sign up with email or Google,onboarding,must,yes,partial,email sign up and sign in with validation; Google not connected; no real credentials checked until the backend pass
+Create workspace,workspaces,must,yes,partial,first workspace renamable in settings or onboarding; no second workspace
+Create board,boards,must,yes,yes,blank and three templates; Free plan limit of 3 boards enforced with an upgrade path
 Groups with colour and collapse,boards,must,yes,yes,colour is automatic; no colour picker yet
 Items with inline rename,boards,must,yes,yes,
 Add/rename/delete/reorder columns,columns,must,yes,partial,"add, rename, delete done; reorder missing"
@@ -11,7 +11,7 @@ Date column,columns,must,yes,yes,native date input; overdue and today styling
 Text and long text columns,columns,must,yes,partial,single-line text only
 Numbers column,columns,must,yes,yes,"unit prefix, tabular figures"
 Checkbox and dropdown columns,columns,should,yes,no,
-Timeline (date range) column,columns,should,yes,no,
+Timeline (date range) column,columns,should,yes,yes,"start and end pickers, rejects end before start"
 Files column,columns,should,yes,no,
 Link/email/phone/rating columns,columns,could,yes,no,
 Formula column,columns,could,yes,no,
@@ -24,15 +24,15 @@ Subitems,items,should,yes,no,
 Activity log per item,items,should,yes,partial,"status, people, number and rename changes logged"
 Kanban view,views,should,yes,yes,"lanes from the first status column, drag and keyboard move"
 Calendar view,views,should,yes,yes,month grid on first date column; no drag to reschedule
-Timeline and Gantt view,views,could,yes,no,dependencies are the hard part
+Timeline and Gantt view,views,could,yes,partial,"bars from a Timeline column, today marker, week scale, earlier/later; no drag to resize, no dependencies, no critical path"
 Automations: trigger condition action,automations,should,yes,partial,"quota per plan in original; 2 trigger types, 3 action types, loop guard (depth 5), monthly run meter; no conditions, no date triggers"
 Dashboard with chart and numbers widgets,dashboards,could,yes,partial,"4 stat tiles, 2 bar charts, due-soon list, board filter, table alternative; widgets are fixed, not user-built"
 Invite members to a board or workspace,sharing,must,yes,partial,"workspace-level invites with validation and pending state; no real email, no board-level sharing"
 Roles and guest access,sharing,should,yes,partial,"gated to paid plans in original per review; roles editable by admins, last admin protected, guests gated to paid plans; roles do not yet restrict editing"
-WorkForms public intake form,forms,could,yes,no,
+WorkForms public intake form,forms,could,yes,partial,"public link, required questions, honeypot, closed state, answers become items; no file upload, no captcha, no custom branding"
 Realtime presence and live updates,collaboration,should,yes,no,
 Search across boards,navigation,should,yes,partial,button present but disabled
-Plans and billing with seats,billing,could,yes,no,
+Plans and billing with seats,billing,could,yes,partial,"own plan names and prices, yearly/monthly, seat count, board limit enforced on Free; no payment provider"
 Integrations marketplace,integrations,could,yes,skip,partner ecosystem not rebuildable
 Native mobile apps,platform,could,yes,skip,out of scope for web slice
 SSO and enterprise audit,admin,could,yes,skip,enterprise governance deferred

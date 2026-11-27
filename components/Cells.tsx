@@ -134,3 +134,32 @@ export function NumberCell({ col, value, onChange }: { col: Column; value: CellV
 export function TextCell({ col, value, onChange }: { col: Column; value: CellValue; onChange: (v: CellValue) => void }) {
   return <EditableText value={typeof value === 'string' ? value : ''} label={col.title} placeholder="Add text" onSave={(v) => onChange(v)} />;
 }
+
+export function TimelineCell({ col, value, onChange }: { col: Column; value: CellValue; onChange: (v: CellValue) => void }) {
+  const range = Array.isArray(value) && value.length === 2 ? (value as string[]) : null;
+  const [start, setStart] = useState(range?.[0] ?? '');
+  const [end, setEnd] = useState(range?.[1] ?? '');
+  const bad = !!start && !!end && end < start;
+  const fmt = (v: string) => new Date(`${v}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return (
+    <Popover label={`${col.title} range`}
+      trigger={({ open, toggle, ref }) => (
+        <button ref={ref} className={`txt num${range ? '' : ' ph'}`} onClick={() => { setStart(range?.[0] ?? ''); setEnd(range?.[1] ?? ''); toggle(); }}
+          aria-haspopup="menu" aria-expanded={open} aria-label={`${col.title}: ${range ? `${fmt(range[0])} to ${fmt(range[1])}` : 'not set'}`}>
+          {range ? `${fmt(range[0])} – ${fmt(range[1])}` : 'Set dates'}
+        </button>
+      )}>
+      {(close) => (
+        <div style={{ padding: 'var(--space-3)', display: 'grid', gap: 'var(--space-3)' }}>
+          <div className="field"><label htmlFor={`ts-${col.id}`}>Start</label><input id={`ts-${col.id}`} className="inp" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+          <div className="field"><label htmlFor={`te-${col.id}`}>End</label><input id={`te-${col.id}`} className={`inp${bad ? ' err' : ''}`} type="date" value={end} aria-invalid={bad} onChange={(e) => setEnd(e.target.value)} /></div>
+          {bad && <p className="help err" role="alert" style={{ margin: 0 }}>The end date can&apos;t be before the start.</p>}
+          <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
+            <button className="btn primary sm" disabled={!start || !end || bad} onClick={() => { onChange([start, end]); close(); }}>Save</button>
+            {range && <button className="btn ghost sm" onClick={() => { onChange(null); close(); }}>Clear</button>}
+          </div>
+        </div>
+      )}
+    </Popover>
+  );
+}

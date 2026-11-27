@@ -1,6 +1,6 @@
 // Shapes follow replica/architecture.md. Cell values are typed per column type.
 export type Tone = 'sage' | 'amber' | 'coral' | 'sky' | 'violet' | 'rose' | 'slate' | 'teal';
-export type ColumnType = 'status' | 'people' | 'date' | 'text' | 'numbers';
+export type ColumnType = 'status' | 'people' | 'date' | 'timeline' | 'text' | 'numbers';
 
 export interface User { id: string; name: string; initials: string; tone: Tone }
 export interface StatusLabel { id: string; name: string; tone: Tone }
@@ -29,6 +29,9 @@ export interface Notification {
   id: string; userId: string; kind: 'mention' | 'assigned' | 'automation';
   itemId: string; boardId: string; actorId: string | null; text: string; createdAt: string; readAt: string | null;
 }
+export type Plan = 'free' | 'basic' | 'standard' | 'pro';
+export interface FormQuestion { columnId: string | 'name'; label: string; required: boolean }
+export interface FormConfig { id: string; boardId: string; slug: string; title: string; intro: string; enabled: boolean; questions: FormQuestion[] }
 export interface Workspace { id: string; name: string }
 
 export interface State {
@@ -39,7 +42,10 @@ export interface State {
   columns: Column[];
   items: Item[];
   cells: Record<string, CellValue>; // key: `${itemId}:${columnId}`
-  plan: 'free' | 'basic' | 'standard' | 'pro';
+  plan: Plan;
+  seats: number;
+  annual: boolean;
+  forms: FormConfig[];
   members: Member[];
   automations: Automation[];
   notifications: Notification[];

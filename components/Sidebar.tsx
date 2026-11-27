@@ -11,6 +11,7 @@ export function Sidebar() {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const [err, setErr] = useState('');
   const unread = s.notifications.filter((n) => n.userId === s.currentUserId && !n.readAt).length;
   const cur = (href: string) => (path === href ? 'page' : undefined);
   return (
@@ -28,12 +29,14 @@ export function Sidebar() {
           <form style={{ padding: '0 var(--space-3) var(--space-3)' }} onSubmit={async (e) => {
             e.preventDefault();
             if (!name.trim()) return;
-            const b = await createBoard(name.trim());
-            setName(''); setAdding(false); router.push(`/boards/${b.id}`);
+            const r = await createBoard(name.trim());
+            if (!r.ok) { setErr(r.error); return; }
+            setName(''); setErr(''); setAdding(false); router.push(`/boards/${r.board.id}`);
           }}>
             <label className="sr-only" htmlFor="nb">Board name</label>
             <input id="nb" className="inp" autoFocus placeholder="Board name" value={name} onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') setAdding(false); }} />
+            {err && <p className="help err" role="alert">{err} <Link href="/settings/billing">See plans</Link></p>}
           </form>
         )}
         {s.boards.map((b) => (

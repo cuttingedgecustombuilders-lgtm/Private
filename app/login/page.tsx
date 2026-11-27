@@ -1,16 +1,57 @@
+'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { signIn, signUp } from '@/lib/store';
+
+type Errs = Partial<Record<'name' | 'email' | 'password' | 'form', string>>;
+
 export default function Login() {
+  const router = useRouter();
+  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [show, setShow] = useState(false);
+  const [errs, setErrs] = useState<Errs>({});
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setErrs({}); setBusy(true);
+    const r = mode === 'in' ? await signIn(email, pw) : await signUp(name, email, pw);
+    setBusy(false);
+    if (!r.ok) { setErrs({ [r.field]: r.error }); return; }
+    router.push(mode === 'up' ? '/onboarding' : '/');
+  };
+  const err = (k: keyof Errs) => errs[k] && <div id={`e-${k}`} className="help err" role="alert">{errs[k]}</div>;
+
   return (
-    <main className="page stub" style={{ margin: '0 auto', paddingTop: 'var(--space-10)' }}>
-      <h1>Welcome back</h1>
-      <p className="sub">Sign in to your workspace.</p>
-      <form style={{ display: 'grid', gap: 'var(--space-5)', marginTop: 'var(--space-7)' }}>
-        <div className="field"><label htmlFor="e">Email</label><input id="e" className="inp" type="email" autoComplete="email" /></div>
-        <div className="field"><label htmlFor="p">Password</label><input id="p" className="inp" type="password" autoComplete="current-password" /></div>
-        <button className="btn primary" type="button" disabled>Sign in</button>
-        <Link className="btn ghost" href="/">Continue with the demo workspace</Link>
-      </form>
-      <p className="stubnote">Screen S01 is routed. Real sign-in arrives with the backend pass.</p>
+    <main className="authwrap">
+      <div className="authcard card">
+        <div className="brand" style={{ padding: 0, marginBottom: 'var(--space-6)' }}><span className="mark"><i /></span>Weekly Horse</div>
+        <h1 style={{ margin: 0, fontSize: 'var(--text-xl-size)', lineHeight: 'var(--text-xl-line)', letterSpacing: '-.02em' }}>{mode === 'in' ? 'Welcome back' : 'Create your account'}</h1>
+        <p className="sub">{mode === 'in' ? 'Sign in to pick up where you left off.' : 'Start with a free workspace. No card needed.'}</p>
+        <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--space-5)', marginTop: 'var(--space-6)' }}>
+          {mode === 'up' && (
+            <div className="field"><label htmlFor="n">Your name</label>
+              <input id="n" className={`inp${errs.name ? ' err' : ''}`} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errs.name} aria-describedby={errs.name ? 'e-name' : undefined} />{err('name')}</div>
+          )}
+          <div className="field"><label htmlFor="e">Email</label>
+            <input id="e" className={`inp${errs.email ? ' err' : ''}`} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errs.email} aria-describedby={errs.email ? 'e-email' : undefined} />{err('email')}</div>
+          <div className="field"><label htmlFor="p">Password</label>
+            <div className="pwrow">
+              <input id="p" className={`inp${errs.password ? ' err' : ''}`} type={show ? 'text' : 'password'} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!errs.password} aria-describedby={errs.password ? 'e-password' : undefined} />
+              <button type="button" className="btn ghost sm" onClick={() => setShow((v) => !v)} aria-pressed={show}>{show ? 'Hide' : 'Show'}</button>
+            </div>{err('password')}</div>
+          {err('form')}
+          <button className="btn primary" type="submit" disabled={busy} style={{ justifyContent: 'center', height: 'var(--layout-row-comfortable)' }}>{busy ? 'One moment…' : mode === 'in' ? 'Sign in' : 'Create account'}</button>
+        </form>
+        <p style={{ textAlign: 'center', margin: 'var(--space-5) 0 0', color: 'var(--color-text-muted)' }}>
+          {mode === 'in' ? 'New here? ' : 'Already have an account? '}
+          <button className="linkbtn" style={{ margin: 0, color: 'var(--color-accent-text)' }} onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErrs({}); }}>{mode === 'in' ? 'Create an account' : 'Sign in'}</button>
+        </p>
+        <p className="stubnote" style={{ marginTop: 'var(--space-6)' }}>Demo build: no real passwords are checked. Try <b>jon@studio.example</b> with any 8+ character password, or <Link href="/" style={{ textDecoration: 'underline' }}>skip to the demo workspace</Link>.</p>
+      </div>
     </main>
   );
 }
