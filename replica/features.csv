@@ -1,7 +1,7 @@
 feature,area,priority,original,clone,notes
-Sign up with email or Google,onboarding,must,yes,partial,email sign up and sign in with validation; Google not connected; no real credentials checked until the backend pass
+Sign up with email or Google,onboarding,must,yes,partial,"email sign up and sign in with validation; Google not connected; no real credentials checked until the backend pass; Backend pass: Supabase email and Google sign-in, password reset, verification, sign out everywhere written (lib/auth-client.ts, middleware, /auth/*); not yet run against a live project"
 Create workspace,workspaces,must,yes,partial,first workspace renamable in settings or onboarding; no second workspace
-Create board,boards,must,yes,yes,blank and three templates; Free plan limit of 3 boards enforced with an upgrade path
+Create board,boards,must,yes,yes,blank and three templates; Free plan limit of 3 boards enforced with an upgrade path; Backend pass: the 3-board Free limit is also enforced by a database trigger
 Groups with colour and collapse,boards,must,yes,yes,colour is automatic; no colour picker yet
 Items with inline rename,boards,must,yes,yes,
 Add/rename/delete/reorder columns,columns,must,yes,partial,"add, rename, delete done; reorder missing"
@@ -27,12 +27,12 @@ Calendar view,views,should,yes,yes,month grid on first date column; no drag to r
 Timeline and Gantt view,views,could,yes,partial,"bars from a Timeline column, today marker, week scale, earlier/later; no drag to resize, no dependencies, no critical path"
 Automations: trigger condition action,automations,should,yes,partial,"quota per plan in original; 2 trigger types, 3 action types, loop guard (depth 5), monthly run meter; no conditions, no date triggers"
 Dashboard with chart and numbers widgets,dashboards,could,yes,partial,"4 stat tiles, 2 bar charts, due-soon list, board filter, table alternative; widgets are fixed, not user-built"
-Invite members to a board or workspace,sharing,must,yes,partial,"workspace-level invites with validation and pending state; no real email, no board-level sharing"
-Roles and guest access,sharing,should,yes,partial,"gated to paid plans in original per review; roles editable by admins, last admin protected, guests gated to paid plans; roles do not yet restrict editing"
-WorkForms public intake form,forms,could,yes,partial,"public link, required questions, honeypot, closed state, answers become items; no file upload, no captcha, no custom branding"
+Invite members to a board or workspace,sharing,must,yes,partial,"workspace-level invites with validation and pending state; no real email, no board-level sharing; Backend pass: hashed single-use 7-day invite tokens, admin-only, emailed through Resend; database rules tested, email not yet sent live"
+Roles and guest access,sharing,should,yes,partial,"gated to paid plans in original per review; roles editable by admins, last admin protected, guests gated to paid plans; roles do not yet restrict editing; Backend pass: roles enforced by row level security, tested with 21 database tests including a second company and viewers; guests limited to boards they are added to"
+WorkForms public intake form,forms,could,yes,partial,"public link, required questions, honeypot, closed state, answers become items; no file upload, no captcha, no custom branding; Backend pass: public submit goes through a database function with server-side validation, rate limit and honeypot"
 Realtime presence and live updates,collaboration,should,yes,no,
 Search across boards,navigation,should,yes,partial,button present but disabled
-Plans and billing with seats,billing,could,yes,partial,"own plan names and prices, yearly/monthly, seat count, board limit enforced on Free; no payment provider"
+Plans and billing with seats,billing,could,yes,partial,"own plan names and prices, yearly/monthly, seat count, board limit enforced on Free; no payment provider; Backend pass: Stripe Checkout, Customer Portal and a signature-verified, idempotent webhook written and tested offline; needs Stripe test keys to run live"
 Integrations marketplace,integrations,could,yes,skip,partner ecosystem not rebuildable
 Native mobile apps,platform,could,yes,skip,out of scope for web slice
 SSO and enterprise audit,admin,could,yes,skip,enterprise governance deferred

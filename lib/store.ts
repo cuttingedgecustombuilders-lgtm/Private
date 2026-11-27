@@ -3,6 +3,7 @@
 // replica/architecture.md, so swapping in Supabase (replica-backend) changes no screen code.
 import { useSyncExternalStore } from 'react';
 import { seed } from './seed';
+import { PLAN_INFO } from './plans';
 import type { FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
 const KEY = 'weekly-horse:v2';
@@ -56,13 +57,7 @@ const wait = () => Promise.resolve();
 
 export async function resetDemo() { state = seed(); emit(); await wait(); }
 
-export const FREE_BOARD_LIMIT = 3;
-export const PLAN_INFO: Record<Plan, { name: string; seatPrice: number; boards: number | null; runs: number; guests: boolean; blurb: string }> = {
-  free: { name: 'Free', seatPrice: 0, boards: FREE_BOARD_LIMIT, runs: 250, guests: false, blurb: 'For trying it out with a small crew.' },
-  basic: { name: 'Starter', seatPrice: 8, boards: null, runs: 1000, guests: true, blurb: 'Unlimited boards for a growing team.' },
-  standard: { name: 'Team', seatPrice: 14, boards: null, runs: 25000, guests: true, blurb: 'More automation and every view.' },
-  pro: { name: 'Studio', seatPrice: 22, boards: null, runs: 250000, guests: true, blurb: 'Heavy automation and priority help.' },
-};
+export { FREE_BOARD_LIMIT, PLAN_INFO } from './plans';
 type BoardResult = { ok: true; board: Board } | { ok: false; error: string };
 function limitError(): string | null {
   const lim = PLAN_INFO[state.plan].boards;

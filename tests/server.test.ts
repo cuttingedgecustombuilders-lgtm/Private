@@ -1,0 +1,164 @@
+// Server logic tests. Run: npm run test:server   (no network, no Supabase, no Stripe account needed)
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import Stripe from 'stripe';
+import { handleStripeEvent, priceMapFromEnv, priceIdFor, type AccountPatch, type BillingStore } from '../lib/server/billing';
+import { rateLimit, resetRateLimits, clientIp } from '../lib/server/rate-limit';
+import { esc, inviteEmail, mentionEmail } from '../lib/server/email';
+import { checkoutBody, formAnswers, inviteBody, slugSchema } from '../lib/server/schemas';
+import { safePath } from '../lib/server/safe-path';
+import { serverEnv } from '../lib/server/env';
+
+const ENV = {
+  STRIPE_PRICE_BASIC_ANNUAL: 'price_basic_a', STRIPE_PRICE_BASIC_MONTHLY: 'price_basic_m',
+  STRIPE_PRICE_STANDARD_ANNUAL: 'price_std_a', STRIPE_PRICE_STANDARD_MONTHLY: 'price_std_m',
+  STRIPE_PRICE_PRO_ANNUAL: 'price_pro_a', STRIPE_PRICE_PRO_MONTHLY: 'price_pro_m',
+};
+const prices = priceMapFromEnv(ENV);
+
+// in-memory BillingStore with the same rules as the Supabase one
+function fakeStore() {
+  const events = new Map<string, boolean>();
+  const accounts = new Map<string, AccountPatch & { at?: number; customer?: string }>();
+  accounts.set('acc_1', { plan: 'free', subscription_status: 'none', stripe_customer_id: 'cus_1' });
+  let failNext = false;
+  const store: BillingStore = {
+    async begin(id) { if (!events.has(id)) { events.set(id, false); return 'new'; } return events.get(id) ? 'done' : 'retry'; },
+    async finish(id) { events.set(id, true); },
+    async findAccountByCustomer(c) { for (const [k, a] of accounts) if (a.stripe_customer_id === c) return k; return null; },
+    async updateAccount(id, patch, t) {
+      if (failNext) { failNext = false; throw new Error('db down'); }
+      const a = accounts.get(id)!; if (a.at && a.at > t.getTime()) return false;
+      accounts.set(id, { ...a, ...patch, at: t.getTime() }); return true;
+    },
+  };
+  return { store, accounts, events, failOnce: () => { failNext = true; } };
+}
+const ev = (id: string, type: string, created: number, object: unknown) => ({ id, type, created, data: { object } }) as unknown as Stripe.Event;
+const sub = (over: Record<string, unknown> = {}) => ({ id: 'sub_1', customer: 'cus_1', status: 'active', metadata: { account_id: 'acc_1' },
+  items: { data: [{ quantity: 7, price: { id: 'price_std_m' }, current_period_end: 1_800_000_000 }] }, ...over });
+
+let s: ReturnType<typeof fakeStore>;
+beforeEach(() => { s = fakeStore(); resetRateLimits(); });
+
+// ------------------------------------------------------------------ Stripe signature
+test('webhook signature: valid passes, tampered body and wrong secret are rejected', () => {
+  const st = new Stripe('sk_test_dummy');
+  const payload = JSON.stringify({ id: 'evt_1', object: 'event', type: 'invoice.payment_failed', data: { object: {} } });
+  const header = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_good' });
+  assert.equal(st.webhooks.constructEvent(payload, header, 'whsec_good').id, 'evt_1');
+  assert.throws(() => st.webhooks.constructEvent(payload + ' ', header, 'whsec_good'), /signature/i);
+  assert.throws(() => st.webhooks.constructEvent(payload, header, 'whsec_other'), /signature/i);
+  assert.throws(() => st.webhooks.constructEvent(payload, 't=1,v1=deadbeef', 'whsec_good'), /signature|timestamp/i);
+});
+
+// ------------------------------------------------------------------ event handling
+test('subscription updated sets plan, seats, period and status from the price id', async () => {
+  const r = await handleStripeEvent(ev('e1', 'customer.subscription.updated', 1000, sub()), s.store, prices);
+  assert.equal(r.status, 'applied');
+  const a = s.accounts.get('acc_1')!;
+  assert.deepEqual([a.plan, a.seats, a.billing_period, a.subscription_status], ['standard', 7, 'monthly', 'active']);
+  assert.equal(a.current_period_end, new Date(1_800_000_000 * 1000).toISOString());
+});
+test('the same event delivered twice is applied once', async () => {
+  const e = ev('e2', 'customer.subscription.updated', 1000, sub());
+  assert.equal((await handleStripeEvent(e, s.store, prices)).status, 'applied');
+  s.accounts.get('acc_1')!.plan = 'basic';                 // pretend something changed it since
+  assert.equal((await handleStripeEvent(e, s.store, prices)).status, 'duplicate');
+  assert.equal(s.accounts.get('acc_1')!.plan, 'basic', 'a duplicate must not re-apply');
+});
+test('a handler that fails is retried, then applied', async () => {
+  const e = ev('e3', 'customer.subscription.updated', 1000, sub());
+  s.failOnce();
+  await assert.rejects(() => handleStripeEvent(e, s.store, prices), /db down/);
+  assert.equal(s.events.get('e3'), false, 'not marked done after a failure');
+  assert.equal((await handleStripeEvent(e, s.store, prices)).status, 'applied');
+  assert.equal(s.events.get('e3'), true);
+});
+test('an older event arriving late does not overwrite newer state', async () => {
+  await handleStripeEvent(ev('new', 'customer.subscription.updated', 2000, sub({ items: { data: [{ quantity: 9, price: { id: 'price_pro_a' } }] } })), s.store, prices);
+  const late = await handleStripeEvent(ev('old', 'customer.subscription.updated', 1000, sub()), s.store, prices);
+  assert.equal(late.status, 'ignored');
+  assert.deepEqual([s.accounts.get('acc_1')!.plan, s.accounts.get('acc_1')!.seats], ['pro', 9]);
+});
+test('an unknown price id is ignored, never guessed', async () => {
+  const r = await handleStripeEvent(ev('e4', 'customer.subscription.updated', 1000, sub({ items: { data: [{ quantity: 1, price: { id: 'price_mystery' } }] } })), s.store, prices);
+  assert.equal(r.status, 'ignored'); assert.equal(s.accounts.get('acc_1')!.plan, 'free');
+});
+test('cancelled and unpaid subscriptions fall back to Free; deleted clears the subscription', async () => {
+  await handleStripeEvent(ev('a', 'customer.subscription.updated', 1000, sub()), s.store, prices);
+  await handleStripeEvent(ev('b', 'customer.subscription.updated', 2000, sub({ status: 'unpaid' })), s.store, prices);
+  assert.deepEqual([s.accounts.get('acc_1')!.plan, s.accounts.get('acc_1')!.subscription_status], ['free', 'unpaid']);
+  await handleStripeEvent(ev('c', 'customer.subscription.updated', 3000, sub()), s.store, prices);
+  await handleStripeEvent(ev('d', 'customer.subscription.deleted', 4000, sub({ status: 'canceled' })), s.store, prices);
+  const a = s.accounts.get('acc_1')!;
+  assert.deepEqual([a.plan, a.subscription_status, a.stripe_subscription_id], ['free', 'canceled', null]);
+});
+test('payment failed marks the account past due and keeps the plan', async () => {
+  await handleStripeEvent(ev('a', 'customer.subscription.updated', 1000, sub()), s.store, prices);
+  await handleStripeEvent(ev('b', 'invoice.payment_failed', 2000, { customer: 'cus_1' }), s.store, prices);
+  assert.deepEqual([s.accounts.get('acc_1')!.plan, s.accounts.get('acc_1')!.subscription_status], ['standard', 'past_due']);
+});
+test('checkout completed links customer and subscription to the account named in client_reference_id', async () => {
+  const r = await handleStripeEvent(ev('c1', 'checkout.session.completed', 1000, { mode: 'subscription', client_reference_id: 'acc_1', customer: 'cus_new', subscription: 'sub_new' }), s.store, prices);
+  assert.equal(r.status, 'applied');
+  assert.deepEqual([s.accounts.get('acc_1')!.stripe_customer_id, s.accounts.get('acc_1')!.stripe_subscription_id], ['cus_new', 'sub_new']);
+  const none = await handleStripeEvent(ev('c2', 'checkout.session.completed', 1001, { mode: 'payment', client_reference_id: 'acc_1' }), s.store, prices);
+  assert.equal(none.status, 'ignored');
+});
+test('events for unknown customers and unhandled types are ignored, not errors', async () => {
+  assert.equal((await handleStripeEvent(ev('u1', 'customer.subscription.updated', 1, sub({ customer: 'cus_nobody', metadata: {} })), s.store, prices)).status, 'ignored');
+  assert.equal((await handleStripeEvent(ev('u2', 'charge.refunded', 1, {}), s.store, prices)).status, 'ignored');
+});
+test('price ids come from the environment and every plan/period resolves', () => {
+  assert.equal(priceIdFor('pro', 'annual', ENV), 'price_pro_a');
+  assert.throws(() => priceIdFor('pro', 'annual', {}), /No Stripe price/);
+  assert.equal(Object.keys(prices).length, 6);
+});
+
+// ------------------------------------------------------------------ rate limit, email, validation
+test('rate limit: allows up to the limit, then blocks until the window ends, per key', () => {
+  for (let i = 0; i < 3; i++) assert.equal(rateLimit('k', 3, 1000, 0).ok, true);
+  const blocked = rateLimit('k', 3, 1000, 10);
+  assert.equal(blocked.ok, false); assert.equal(blocked.retryAfter, 1);
+  assert.equal(rateLimit('other', 3, 1000, 10).ok, true);
+  assert.equal(rateLimit('k', 3, 1000, 1001).ok, true, 'window reset');
+});
+test('client ip comes from the first forwarded address', () => {
+  assert.equal(clientIp(new Headers({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' })), '1.2.3.4');
+  assert.equal(clientIp(new Headers()), 'unknown');
+});
+test('emails escape names, so markup cannot be injected', () => {
+  const evil = '<img src=x onerror=alert(1)>"&';
+  const m = inviteEmail({ to: 'a@b.example', inviterName: evil, accountName: evil, role: 'member', url: 'https://app.example/invite/abc"><script>' });
+  assert.ok(!m.html.includes('<img src=x'), 'name escaped'); assert.ok(!m.html.includes('"><script>'), 'url escaped');
+  assert.ok(m.html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  const mm = mentionEmail({ to: 'a@b.example', actorName: evil, itemName: evil, boardName: evil, url: 'https://app.example/x' });
+  assert.ok(!mm.html.includes('<img'));
+  assert.equal(esc(`<>&"'`), '&lt;&gt;&amp;&quot;&#39;');
+  assert.ok(m.text.includes('Accept'), 'plain-text version exists');
+});
+test('input schemas reject bad input', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  assert.ok(inviteBody.safeParse({ accountId: id, email: ' Jo@Studio.Example ', role: 'member' }).success);
+  assert.equal(inviteBody.parse({ accountId: id, email: ' Jo@Studio.Example ', role: 'member' }).email, 'jo@studio.example');
+  assert.ok(!inviteBody.safeParse({ accountId: id, email: 'nope', role: 'member' }).success);
+  assert.ok(!inviteBody.safeParse({ accountId: 'x', email: 'a@b.co', role: 'member' }).success);
+  assert.ok(!inviteBody.safeParse({ accountId: id, email: 'a@b.co', role: 'owner' }).success);
+  assert.ok(!checkoutBody.safeParse({ accountId: id, plan: 'free', period: 'annual', seats: 3 }).success, 'cannot "buy" free');
+  assert.ok(!checkoutBody.safeParse({ accountId: id, plan: 'pro', period: 'annual', seats: 0 }).success);
+  assert.ok(!checkoutBody.safeParse({ accountId: id, plan: 'pro', period: 'annual', seats: 501 }).success);
+  assert.ok(!formAnswers.safeParse({ answers: { a: 'x'.repeat(2001) } }).success);
+  assert.ok(!formAnswers.safeParse({ answers: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`k${i}`, 'v'])) }).success);
+  assert.ok(!slugSchema.safeParse('../etc/passwd').success);
+});
+test('redirect targets after sign in must stay on this site', () => {
+  assert.equal(safePath('/boards/b1?item=3'), '/boards/b1?item=3');
+  for (const bad of ['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)', '', null, undefined]) assert.equal(safePath(bad as string | null), '/');
+});
+test('missing environment variables fail with a readable list, demo mode is detected', () => {
+  const saved = { ...process.env };
+  for (const k of Object.keys(process.env)) if (/^(NEXT_PUBLIC_|SUPABASE_|STRIPE_|RESEND_|EMAIL_)/.test(k)) delete process.env[k];
+  assert.throws(() => serverEnv(), /Missing or invalid environment variables[\s\S]*STRIPE_SECRET_KEY/);
+  Object.assign(process.env, saved);
+});
