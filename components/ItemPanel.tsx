@@ -116,7 +116,7 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
             ) : (
               <ul className="feed">
                 {activity.map((a) => (
-                  <li key={a.id} className="post slim"><span className="num meta">{ago(a.createdAt)}</span><span><b>{who(a.userId)?.name}</b> {a.text}</span></li>
+                  <li key={a.id} className="post slim"><span className="num meta">{ago(a.createdAt)}</span><span><b>{a.userId === 'system' ? 'Automation' : who(a.userId)?.name}</b> {a.text}</span></li>
                 ))}
               </ul>
             )

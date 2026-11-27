@@ -1,8 +1,10 @@
 'use client';
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BoardTable } from '@/components/BoardTable';
 import { FilterBar } from '@/components/FilterBar';
+import { AutomationsPanel } from '@/components/AutomationsPanel';
+import { SharePanel } from '@/components/SharePanel';
 import { ItemPanel } from '@/components/ItemPanel';
 import { Kanban } from '@/components/Kanban';
 import { Calendar } from '@/components/Calendar';
@@ -17,6 +19,8 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   const [tab, setTab] = useState<'table' | 'kanban' | 'calendar'>('table');
   const [view, setView] = useState<ViewSettings>(emptyView);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<null | 'share' | 'automations'>(null);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('item'); if (q) setOpenId(q); }, [id]);
   if (!board) {
     return (
       <div className="page"><div className="empty card">
@@ -29,9 +33,10 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   return (
     <>
       <header className="top">
-        <span className="crumb">{s.workspaces[0]?.name}</span><span className="crumb">/</span><span style={{ fontWeight: 500 }}>{board.name}</span>
+        <span className="crumb hide-sm">{s.workspaces[0]?.name}</span><span className="crumb hide-sm">/</span><span className="crumbname">{board.name}</span>
         <span className="spacer" />
-        <button className="btn" disabled title="Sharing arrives in a later pass"><Icon name="share" /> Share</button>
+        <button className="btn" onClick={() => setDialog('automations')}><Icon name="bell" /> Automate{s.automations.filter((a) => a.boardId === board.id && a.enabled).length > 0 && <span className="ct2 num">{s.automations.filter((a) => a.boardId === board.id && a.enabled).length}</span>}</button>
+        <button className="btn" onClick={() => setDialog('share')}><Icon name="share" /> Share</button>
       </header>
       <div className="boardhead">
         <h1 style={{ margin: 0, fontSize: 'var(--text-xl-size)', lineHeight: '34px', letterSpacing: '-.02em', fontWeight: 600 }}>{board.name}</h1>
@@ -54,6 +59,8 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
           </>
         );
       })()}
+      {dialog === 'share' && <SharePanel s={s} onClose={() => setDialog(null)} />}
+      {dialog === 'automations' && <AutomationsPanel boardId={board.id} s={s} onClose={() => setDialog(null)} />}
       {openId && <ItemPanel itemId={openId} s={s} onClose={() => setOpenId(null)} />}
     </>
   );

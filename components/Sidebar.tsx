@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from './Icon';
-import { useStore, createBoard } from '@/lib/store';
+import { useStore, createBoard, switchUser } from '@/lib/store';
 
 export function Sidebar() {
   const s = useStore();
@@ -11,6 +11,7 @@ export function Sidebar() {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const unread = s.notifications.filter((n) => n.userId === s.currentUserId && !n.readAt).length;
   const cur = (href: string) => (path === href ? 'page' : undefined);
   return (
     <aside className="side" aria-label="Workspace">
@@ -18,7 +19,7 @@ export function Sidebar() {
       <button className="searchbtn" disabled title="Search arrives with the command palette"><Icon name="search" /> Search <kbd>⌘K</kbd></button>
       <nav aria-label="Main">
         <Link href="/" className="nav" aria-current={cur('/')}><Icon name="home" /> Home</Link>
-        <Link href="/inbox" className="nav" aria-current={cur('/inbox')}><Icon name="bell" /> Inbox</Link>
+        <Link href="/inbox" className="nav" aria-current={cur('/inbox')}><Icon name="bell" /> Inbox{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}</Link>
         <div className="sec">
           <span>{s.workspaces[0]?.name ?? 'Boards'}</span>
           <button className="btn ghost sm" aria-label="New board" onClick={() => setAdding((a) => !a)}><Icon name="plus" /></button>
@@ -44,6 +45,12 @@ export function Sidebar() {
         <Link href="/dashboards/weekly" className="nav" aria-current={cur('/dashboards/weekly')}><Icon name="chart" /> Weekly overview</Link>
       </nav>
       <div className="spacer" />
+      <div className="field" style={{ padding: '0 var(--space-3)' }}>
+        <label htmlFor="as" style={{ fontSize: 'var(--text-xs-size)', color: 'var(--color-text-subtle)' }}>Viewing as</label>
+        <select id="as" className="inp sel" style={{ width: '100%' }} value={s.currentUserId} onChange={(e) => switchUser(e.target.value)}>
+          {s.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+        </select>
+      </div>
       <Link href="/settings" className="nav" aria-current={cur('/settings')}><Icon name="gear" /> Settings</Link>
     </aside>
   );

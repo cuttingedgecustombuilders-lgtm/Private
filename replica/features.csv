@@ -19,16 +19,16 @@ Connect boards and mirror columns,columns,could,yes,no,hard: cross-board data
 Drag to reorder items and groups,boards,must,yes,no,kanban drag changes status only
 Filter sort and group-by,boards,must,yes,partial,"filter by status and person, search, sort by any column; group-by missing; not saved per board"
 Item detail panel with updates feed,items,must,yes,yes,"drawer with all fields, updates feed, activity tab; no rich text or files"
-@mentions and notifications,collaboration,should,yes,partial,@Name in updates is parsed and highlighted; no notifications yet
+@mentions and notifications,collaboration,should,yes,yes,"@Name in updates is parsed and highlighted; mentions, assignments and automations notify; inbox with unread state and deep link; no email or push"
 Subitems,items,should,yes,no,
 Activity log per item,items,should,yes,partial,"status, people, number and rename changes logged"
 Kanban view,views,should,yes,yes,"lanes from the first status column, drag and keyboard move"
 Calendar view,views,should,yes,yes,month grid on first date column; no drag to reschedule
 Timeline and Gantt view,views,could,yes,no,dependencies are the hard part
-Automations: trigger condition action,automations,should,yes,no,quota per plan in original
-Dashboard with chart and numbers widgets,dashboards,could,yes,no,
-Invite members to a board or workspace,sharing,must,yes,no,
-Roles and guest access,sharing,should,yes,no,gated to paid plans in original per review
+Automations: trigger condition action,automations,should,yes,partial,"quota per plan in original; 2 trigger types, 3 action types, loop guard (depth 5), monthly run meter; no conditions, no date triggers"
+Dashboard with chart and numbers widgets,dashboards,could,yes,partial,"4 stat tiles, 2 bar charts, due-soon list, board filter, table alternative; widgets are fixed, not user-built"
+Invite members to a board or workspace,sharing,must,yes,partial,"workspace-level invites with validation and pending state; no real email, no board-level sharing"
+Roles and guest access,sharing,should,yes,partial,"gated to paid plans in original per review; roles editable by admins, last admin protected, guests gated to paid plans; roles do not yet restrict editing"
 WorkForms public intake form,forms,could,yes,no,
 Realtime presence and live updates,collaboration,should,yes,no,
 Search across boards,navigation,should,yes,partial,button present but disabled

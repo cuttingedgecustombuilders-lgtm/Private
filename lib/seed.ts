@@ -61,6 +61,23 @@ export function seed(): State {
     columns: cols,
     items,
     cells,
+    plan: 'free',
+    members: [
+      { id: 'm1', userId: 'u1', email: 'maya@studio.example', role: 'admin', pending: false },
+      { id: 'm2', userId: 'u2', email: 'jon@studio.example', role: 'member', pending: false },
+      { id: 'm3', userId: 'u3', email: 'ana@studio.example', role: 'member', pending: false },
+      { id: 'm4', userId: 'u4', email: 'tess@studio.example', role: 'viewer', pending: false },
+      { id: 'm5', userId: 'u5', email: 'nia@studio.example', role: 'member', pending: false },
+    ],
+    automations: [
+      { id: 'a1', boardId: b, name: 'Tell Maya when something is blocked', enabled: true, runs: 3,
+        trigger: { type: 'status_changed', columnId: 'c-status', labelId: 'l-block' }, action: { type: 'notify', userId: 'u1' } },
+    ],
+    notifications: [
+      { id: 'n1', userId: 'u1', kind: 'mention', itemId: 'i3', boardId: b, actorId: 'u4', text: 'mentioned you in "Press kit and partner assets…"', createdAt: '2026-11-27T08:20:00Z', readAt: null },
+      { id: 'n2', userId: 'u1', kind: 'assigned', itemId: 'i6', boardId: b, actorId: 'u2', text: 'assigned you to "Plan January roadmap offsite"', createdAt: '2026-11-26T16:45:00Z', readAt: null },
+      { id: 'n3', userId: 'u1', kind: 'automation', itemId: 'i3', boardId: b, actorId: null, text: 'An automation flagged "Press kit and partner assets…" as blocked', createdAt: '2026-11-25T10:00:00Z', readAt: '2026-11-25T12:00:00Z' },
+    ],
     updates: [
       { id: 'up1', itemId: 'i2', authorId: 'u2', body: 'Script is locked. Recording starts after lunch, @Ana can you check the screen share setup?', mentions: ['u3'], createdAt: '2026-11-26T14:10:00Z' },
       { id: 'up2', itemId: 'i2', authorId: 'u3', body: 'Checked, all good. I added a spare mic in the studio.', mentions: [], createdAt: '2026-11-26T15:02:00Z' },

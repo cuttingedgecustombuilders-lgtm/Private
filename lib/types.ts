@@ -15,6 +15,20 @@ export type CellValue = string | number | string[] | null;
 export interface Board { id: string; workspaceId: string; name: string; description: string; tone: Tone }
 export interface Update { id: string; itemId: string; authorId: string; body: string; mentions: string[]; createdAt: string }
 export interface Activity { id: string; itemId: string; userId: string; text: string; createdAt: string }
+export type Role = 'admin' | 'member' | 'viewer' | 'guest';
+export interface Member { id: string; userId: string | null; email: string; role: Role; pending: boolean }
+export type Trigger =
+  | { type: 'status_changed'; columnId: string; labelId: string | null }  // labelId null = any change
+  | { type: 'item_created' };
+export type Action =
+  | { type: 'notify'; userId: string }
+  | { type: 'set_status'; columnId: string; labelId: string }
+  | { type: 'assign'; columnId: string; userId: string };
+export interface Automation { id: string; boardId: string; name: string; enabled: boolean; trigger: Trigger; action: Action; runs: number }
+export interface Notification {
+  id: string; userId: string; kind: 'mention' | 'assigned' | 'automation';
+  itemId: string; boardId: string; actorId: string | null; text: string; createdAt: string; readAt: string | null;
+}
 export interface Workspace { id: string; name: string }
 
 export interface State {
@@ -25,6 +39,10 @@ export interface State {
   columns: Column[];
   items: Item[];
   cells: Record<string, CellValue>; // key: `${itemId}:${columnId}`
+  plan: 'free' | 'basic' | 'standard' | 'pro';
+  members: Member[];
+  automations: Automation[];
+  notifications: Notification[];
   updates: Update[];
   activity: Activity[];
   currentUserId: string;
