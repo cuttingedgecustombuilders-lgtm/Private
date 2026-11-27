@@ -13,6 +13,8 @@ export interface Group { id: string; boardId: string; title: string; tone: Tone;
 export interface Item { id: string; boardId: string; groupId: string; name: string; position: number; createdAt: string }
 export type CellValue = string | number | string[] | null;
 export interface Board { id: string; workspaceId: string; name: string; description: string; tone: Tone }
+export interface Update { id: string; itemId: string; authorId: string; body: string; mentions: string[]; createdAt: string }
+export interface Activity { id: string; itemId: string; userId: string; text: string; createdAt: string }
 export interface Workspace { id: string; name: string }
 
 export interface State {
@@ -23,5 +25,7 @@ export interface State {
   columns: Column[];
   items: Item[];
   cells: Record<string, CellValue>; // key: `${itemId}:${columnId}`
+  updates: Update[];
+  activity: Activity[];
   currentUserId: string;
 }

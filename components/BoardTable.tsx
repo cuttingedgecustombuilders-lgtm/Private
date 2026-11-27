@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { Popover } from './Popover';
 import { DateCell, NameCell, NumberCell, PeopleCell, StatusCell, TextCell } from './Cells';
 import * as store from '@/lib/store';
+import { applyView, activeFilterCount, type ViewSettings } from '@/lib/view';
 import type { CellValue, Column, ColumnType, Group, Item, State } from '@/lib/types';
 
 const TYPES: { type: ColumnType; label: string; icon: string }[] = [
@@ -19,7 +20,7 @@ const NAME_MIN = 280;
 const MORE_W = 48;
 const iconFor = (t: ColumnType) => TYPES.find((x) => x.type === t)?.icon ?? 'text';
 
-function Cell({ col, item, s }: { col: Column; item: Item; s: State }) {
+export function Cell({ col, item, s }: { col: Column; item: Item; s: State }) {
   const value: CellValue = s.cells[`${item.id}:${col.id}`] ?? null;
   const set = (v: CellValue) => store.setCell(item.id, col.id, v);
   switch (col.type) {
@@ -79,8 +80,10 @@ function ColumnHeader({ col }: { col: Column }) {
   );
 }
 
-function GroupBlock({ group, cols, s, boardId }: { group: Group; cols: Column[]; s: State; boardId: string }) {
-  const items = s.items.filter((i) => i.groupId === group.id).sort((a, b) => a.position - b.position);
+function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; cols: Column[]; s: State; boardId: string; view: ViewSettings; onOpen: (id: string) => void }) {
+  const all = s.items.filter((i) => i.groupId === group.id);
+  const items = applyView(all, s, cols, view);
+  const filtered = activeFilterCount(view) > 0;
   const [draft, setDraft] = useState<string | null>(null);
   const span = cols.length + 2;
   return (
@@ -96,7 +99,7 @@ function GroupBlock({ group, cols, s, boardId }: { group: Group; cols: Column[];
             onBlur={() => { if (draft.trim()) store.updateGroup(group.id, { title: draft.trim() }); setDraft(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setDraft(null); }} />
         )}
-        <span className="ct">{items.length}</span>
+        <span className="ct">{filtered ? `${items.length} of ${all.length}` : items.length}</span>
       </div>
       {!group.collapsed && (
         <div className="tscroll" tabIndex={0} role="region" aria-label={`${group.title} table, scrollable`}>
@@ -107,11 +110,14 @@ function GroupBlock({ group, cols, s, boardId }: { group: Group; cols: Column[];
           </thead>
           <tbody>
             {items.length === 0 && (
-              <tr><td colSpan={span} style={{ color: 'var(--color-text-subtle)', height: 'var(--layout-row-comfortable)' }}>No items here yet. Type below and press Enter.</td></tr>
+              <tr><td colSpan={span} style={{ color: 'var(--color-text-subtle)', height: 'var(--layout-row-comfortable)' }}>
+                {filtered && all.length > 0 ? 'Nothing in this group matches your filters.' : 'No items here yet. Type below and press Enter.'}
+              </td></tr>
             )}
             {items.map((item) => (
               <tr key={item.id}>
-                <td className="name"><div className="nm"><NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} /></div></td>
+                <td className="name"><div className="nm"><NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} />
+                  <button className="openbtn" onClick={() => onOpen(item.id)} aria-label={`Open ${item.name}`}>Open</button></div></td>
                 {cols.map((c) => <td key={c.id} className={c.type === 'numbers' ? 'right' : undefined}><Cell col={c} item={item} s={s} /></td>)}
                 <td>
                   <Popover label={`${item.name} actions`} align="right"
@@ -132,13 +138,15 @@ function GroupBlock({ group, cols, s, boardId }: { group: Group; cols: Column[];
   );
 }
 
-export function BoardTable({ boardId, s }: { boardId: string; s: State }) {
+export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: string; s: State; view: ViewSettings; onOpen: (id: string) => void; tools: React.ReactNode }) {
   const groups = useMemo(() => s.groups.filter((g) => g.boardId === boardId).sort((a, b) => a.position - b.position), [s.groups, boardId]);
   const cols = useMemo(() => s.columns.filter((c) => c.boardId === boardId).sort((a, b) => a.position - b.position), [s.columns, boardId]);
   const [newGroup, setNewGroup] = useState('');
   return (
     <>
       <div className="toolbar">
+        {tools}
+        <span className="spacer" />
         <Popover label="Add column"
           trigger={({ toggle, ref, open }) => (
             <button ref={ref} className="btn sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open}><Icon name="plus" /> Column</button>
@@ -162,7 +170,7 @@ export function BoardTable({ boardId, s }: { boardId: string; s: State }) {
             <p>Add a group to start sorting work into sections.</p>
           </div>
         )}
-        {groups.map((g) => <GroupBlock key={g.id} group={g} cols={cols} s={s} boardId={boardId} />)}
+        {groups.map((g) => <GroupBlock key={g.id} group={g} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} />)}
         <form onSubmit={async (e) => { e.preventDefault(); if (newGroup.trim()) { await store.createGroup(boardId, newGroup.trim()); setNewGroup(''); } }}
           style={{ display: 'flex', gap: 'var(--space-3)', maxWidth: 420 }}>
           <label className="sr-only" htmlFor="new-group">New group name</label>

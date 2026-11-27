@@ -3,7 +3,7 @@
 // replica/architecture.md, so swapping in Supabase (replica-backend) changes no screen code.
 import { useSyncExternalStore } from 'react';
 import { seed } from './seed';
-import type { Board, CellValue, Column, ColumnType, Group, Item, State, Tone } from './types';
+import type { Board, CellValue, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
 const KEY = 'weekly-horse:v1';
 let state: State = seed();
@@ -21,7 +21,7 @@ function subscribe(l: () => void) {
     loaded = true;
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) { state = JSON.parse(raw) as State; queueMicrotask(() => listeners.forEach((x) => x())); }
+      if (raw) { state = { ...seed(), ...(JSON.parse(raw) as Partial<State>) } as State; queueMicrotask(() => listeners.forEach((x) => x())); }
     } catch { /* ignore corrupt storage */ }
   }
   return () => listeners.delete(l);
@@ -67,7 +67,7 @@ export async function createItem(boardId: string, groupId: string, name: string)
   state = { ...state, items: [...state.items, item] }; emit(); await wait(); return item;
 }
 export async function renameItem(id: string, name: string) {
-  state = { ...state, items: state.items.map((i) => (i.id === id ? { ...i, name } : i)) }; emit(); await wait();
+  state = { ...state, items: state.items.map((i) => (i.id === id ? { ...i, name } : i)), activity: [...state.activity, log(id, `renamed the item to "${name}"`)] }; emit(); await wait();
 }
 export async function archiveItem(id: string) {
   state = { ...state, items: state.items.filter((i) => i.id !== id) }; emit(); await wait();
@@ -88,6 +88,26 @@ export async function deleteColumn(id: string) {
   Object.keys(cells).forEach((k) => { if (k.endsWith(`:${id}`)) delete cells[k]; });
   state = { ...state, columns: state.columns.filter((c) => c.id !== id), cells }; emit(); await wait();
 }
+function describe(col: Column | undefined, value: CellValue): string {
+  if (!col) return 'changed a field';
+  if (col.type === 'status') return `set ${col.title} to ${col.settings.labels?.find((l) => l.id === value)?.name ?? 'nothing'}`;
+  if (col.type === 'people') return `changed ${col.title} to ${(Array.isArray(value) ? value : []).map((id) => state.users.find((u) => u.id === id)?.name).filter(Boolean).join(', ') || 'nobody'}`;
+  if (col.type === 'numbers') return `set ${col.title} to ${value ?? 'empty'}`;
+  return `updated ${col.title}`;
+}
+function log(itemId: string, text: string) {
+  return { id: uid('a'), itemId, userId: state.currentUserId, text, createdAt: new Date().toISOString() };
+}
 export async function setCell(itemId: string, columnId: string, value: CellValue) {
-  state = { ...state, cells: { ...state.cells, [`${itemId}:${columnId}`]: value } }; emit(); await wait();
+  const col = state.columns.find((c) => c.id === columnId);
+  state = { ...state, cells: { ...state.cells, [`${itemId}:${columnId}`]: value }, activity: [...state.activity, log(itemId, describe(col, value))] };
+  emit(); await wait();
+}
+export async function addUpdate(itemId: string, body: string): Promise<Update> {
+  const mentions = state.users.filter((u) => new RegExp(`@${u.name.split(' ')[0]}\\b`, 'i').test(body)).map((u) => u.id);
+  const up: Update = { id: uid('up'), itemId, authorId: state.currentUserId, body, mentions, createdAt: new Date().toISOString() };
+  state = { ...state, updates: [...state.updates, up] }; emit(); await wait(); return up;
+}
+export async function deleteUpdate(id: string) {
+  state = { ...state, updates: state.updates.filter((u) => u.id !== id) }; emit(); await wait();
 }

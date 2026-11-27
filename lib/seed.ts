@@ -61,5 +61,10 @@ export function seed(): State {
     columns: cols,
     items,
     cells,
+    updates: [
+      { id: 'up1', itemId: 'i2', authorId: 'u2', body: 'Script is locked. Recording starts after lunch, @Ana can you check the screen share setup?', mentions: ['u3'], createdAt: '2026-11-26T14:10:00Z' },
+      { id: 'up2', itemId: 'i2', authorId: 'u3', body: 'Checked, all good. I added a spare mic in the studio.', mentions: [], createdAt: '2026-11-26T15:02:00Z' },
+    ],
+    activity: [],
   };
 }

@@ -16,14 +16,14 @@ Files column,columns,should,yes,no,
 Link/email/phone/rating columns,columns,could,yes,no,
 Formula column,columns,could,yes,no,
 Connect boards and mirror columns,columns,could,yes,no,hard: cross-board data
-Drag to reorder items and groups,boards,must,yes,no,
-Filter sort and group-by,boards,must,yes,no,
-Item detail panel with updates feed,items,must,yes,no,
-@mentions and notifications,collaboration,should,yes,no,
+Drag to reorder items and groups,boards,must,yes,no,kanban drag changes status only
+Filter sort and group-by,boards,must,yes,partial,"filter by status and person, search, sort by any column; group-by missing; not saved per board"
+Item detail panel with updates feed,items,must,yes,yes,"drawer with all fields, updates feed, activity tab; no rich text or files"
+@mentions and notifications,collaboration,should,yes,partial,@Name in updates is parsed and highlighted; no notifications yet
 Subitems,items,should,yes,no,
-Activity log per item,items,should,yes,no,
-Kanban view,views,should,yes,no,
-Calendar view,views,should,yes,no,
+Activity log per item,items,should,yes,partial,"status, people, number and rename changes logged"
+Kanban view,views,should,yes,yes,"lanes from the first status column, drag and keyboard move"
+Calendar view,views,should,yes,yes,month grid on first date column; no drag to reschedule
 Timeline and Gantt view,views,could,yes,no,dependencies are the hard part
 Automations: trigger condition action,automations,should,yes,no,quota per plan in original
 Dashboard with chart and numbers widgets,dashboards,could,yes,no,
