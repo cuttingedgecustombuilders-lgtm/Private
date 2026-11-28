@@ -1,9 +1,15 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 // One story, in order: set up the office, add people, work together, and check the rules hold.
 test.describe.configure({ mode: 'serial' });
 const alert = (page: Page) => page.locator('[role=alert]:not(#__next-route-announcer__)');
 
+async function axe(page: Page, label: string) {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(r.violations.map((v) => `${label}: ${v.id} (${v.nodes.length})`), `axe on ${label}`).toEqual([]);
+}
 async function signIn(page: Page, username: string, password: string) {
   await page.goto('/login');
   await page.getByLabel('Sign-in name').fill(username);
@@ -22,6 +28,7 @@ test('first visit asks for the first admin, and nothing else is reachable before
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Set up your office' })).toBeVisible();
   expect((await request.get('/api/office/state')).status()).toBe(401);
+  await axe(page, 'first-run setup');
   await page.getByLabel('Office or team name').fill('Cutting Edge');
   await page.getByLabel('Your name').fill('Dana Admin');
   await page.getByLabel('Your sign-in name').fill('dana');
@@ -37,6 +44,8 @@ test('first visit asks for the first admin, and nothing else is reachable before
 test('the admin adds a member and a viewer', async ({ browser }) => {
   const { ctx, page } = await as(browser, 'dana', 'correct horse');
   await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
+  await axe(page, 'settings with people');
   const add = async (name: string, user: string, role: string) => {
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByLabel('Sign-in name').fill(user);
@@ -59,6 +68,7 @@ test('a wrong password is refused, a right one gets in, and signing out ends the
   await signIn(page, 'mo', 'nope-nope-1');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(alert(page)).toContainText('do not match');
+  await axe(page, 'sign in with an error');
   await page.getByLabel('Password').fill('first-pass-1');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#sidebar').getByText('Mo Member')).toBeVisible();

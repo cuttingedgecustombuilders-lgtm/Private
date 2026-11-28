@@ -42,3 +42,15 @@ Decision (2026-11-28): used by one small office, up to 5 people on the office ne
 3. Client store: load from the server, send patches, poll, drop the demo switcher and billing screens.
 4. Windows scripts: `setup.bat`, `start.bat`, `install-service.bat`, `backup.bat`; one-page guide.
 5. Tests: server rules (a viewer cannot write, two people editing at once, restore from backup), browser tests for sign-in and shared data between two browsers.
+
+## Status (2026-11-28): built, tested here, not yet run on your PC
+
+Built and passing: SQLite data and sync (`lib/server/office/`, `lib/sync.ts`), sign-in and first-run setup, roles enforced on the server, People and password screens in Settings, live updates between browsers, Windows scripts and a plain-English guide (`office/README.md`), a backup script tested against a live database.
+
+Tests: 13 office server tests (including a deliberately broken rule that they caught), 5 two-browser tests with accessibility scans (`npm run test:office-e2e`), and the 164 demo browser tests still pass.
+
+Not tested, because it needs a real Windows PC: `setup.bat`, `start.bat`, `allow-network.bat`, `autostart.bat`, `backup.bat`. They are short and standard, but expect to need one fix on first run. Send me any error text.
+
+Left out in office mode on purpose: billing and plans, email invites, public forms (anyone outside the office cannot send into a board), and the "Viewing as" switcher.
+
+Known limits: two people editing the same field at the same moment: the last save wins. No password recovery by email: an admin resets it. HTTP only on the office network.
