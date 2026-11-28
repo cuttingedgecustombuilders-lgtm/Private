@@ -92,3 +92,20 @@ Both were caught by the existing tests the moment the new handle went in, before
 - Actual: the item column is pinned at 280px, leaving about 60px of a 390px screen; the Status menu sat under the pinned column and could not be clicked (`<th>` intercepts pointer events).
 - Evidence: failing test F15-M1.
 - Status: fixed. Below 700px wide the item column scrolls with the others. On wider screens it stays pinned.
+
+## Found and fixed while building group by and saved views (2026-11-28)
+
+### BUG-011: A saved view that pointed at a removed label showed an empty board
+- Severity: S2
+- Steps: save a view that filters on the status "Blocked"; remove that label in the label editor; apply the view.
+- Expected: the view opens and shows the items (the dead filter is ignored).
+- Actual: the filter kept the removed label's id and hid every item.
+- Evidence: failing test F16-V4.
+- Status: fixed twice over: applying a view drops labels, sort columns and grouping columns the board no longer has, and the filter itself ignores unknown labels.
+
+### BUG-012: Search, filters, grouping and the open tab carried over from one board to the next
+- Severity: S3
+- Steps: search for something on one board, then open another board from the sidebar.
+- Actual: the second board opened with the first board's search and tab still applied.
+- Evidence: found by reading the board page while adding saved views; test F16-E5 locks it in.
+- Status: fixed. A different board starts clean.

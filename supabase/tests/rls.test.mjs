@@ -284,3 +284,25 @@ test('labels: invalid lists are refused and change nothing', async () => {
   for (const [labels, re] of bad) await assert.rejects(() => call(U.B, labels), re);
   assert.deepEqual((await svc(`select settings from columns where id = $1`, [ids.c1s])).rows[0].settings.labels.map((l) => l.id), ['l-todo', 'l-doing', 'l-done']);
 });
+
+// ------------------------------------------------------------------ saved views
+test('saved views: writers create, everyone who can read the board sees them, outsiders and viewers cannot change them', async () => {
+  const mk = (user, name, board = ids.b1) => as(user, `insert into saved_views (board_id, name, settings) values ($1, $2, '{"groupBy":null}') returning id, created_by`, [board, name]);
+  const r = await mk(U.B, 'Blocked work');
+  assert.equal(r.rows[0].created_by, U.B, 'created_by comes from the session');
+  assert.equal((await rows(U.C, `select * from saved_views`)).length, 1, 'a viewer can see and use it');
+  await assert.rejects(() => mk(U.C, 'viewer view'), /row-level security|permission denied/);
+  await assert.rejects(() => mk(U.D, 'intruder', ids.b1), /row-level security|permission denied/);
+  assert.equal((await rows(U.D, `select * from saved_views where board_id = $1`, [ids.b1])).length, 0, 'another company sees nothing');
+  await touchesNothing(U.C, `delete from saved_views`);
+  await touchesNothing(U.D, `update saved_views set name = 'hacked'`);
+});
+test('saved views: names are unique per board ignoring case, 1 to 40 characters, settings stay small', async () => {
+  await assert.rejects(() => as(U.B, `insert into saved_views (board_id, name) values ($1, ' BLOCKED work ')`, [ids.b1]), /duplicate key/);
+  await assert.rejects(() => as(U.B, `insert into saved_views (board_id, name) values ($1, '   ')`, [ids.b1]), /check constraint/);
+  await assert.rejects(() => as(U.B, `insert into saved_views (board_id, name) values ($1, $2)`, [ids.b1, 'x'.repeat(41)]), /check constraint/);
+  await assert.rejects(() => as(U.B, `insert into saved_views (board_id, name, settings) values ($1, 'big', $2)`, [ids.b1, JSON.stringify({ pad: 'x'.repeat(5000) })]), /check constraint/);
+  await assert.rejects(() => as(U.B, `insert into saved_views (board_id, name, settings) values ($1, 'arr', '[]')`, [ids.b1]), /check constraint/);
+  await as(U.B, `delete from saved_views where board_id = $1`, [ids.b1]);
+  assert.equal((await svc(`select count(*)::int n from saved_views`)).rows[0].n, 0);
+});

@@ -22,6 +22,9 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   const [tab, setTab] = useState<'table' | 'kanban' | 'calendar' | 'timeline'>('table');
   const [view, setView] = useState<ViewSettings>(emptyView);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  // a different board starts with a clean search, filters and open item
+  useEffect(() => { setView(emptyView); setActiveViewId(null); setOpenId(null); setTab('table'); }, [id]);
   const labelIds = s.columns.filter((c) => c.boardId === id && c.type === 'status').flatMap((c) => (c.settings.labels ?? []).map((l) => l.id)).join(',');
   useEffect(() => { const known = new Set(labelIds.split(',')); setView((v) => (v.statusIds.every((x) => known.has(x)) ? v : { ...v, statusIds: v.statusIds.filter((x) => known.has(x)) })); }, [labelIds]);
   const [dialog, setDialog] = useState<null | 'share' | 'automations' | 'form'>(null);
@@ -56,7 +59,7 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
       </div>
       {(() => {
         const cols = s.columns.filter((c) => c.boardId === board.id).sort((a, b) => a.position - b.position);
-        const tools = <FilterBar s={s} cols={cols} view={view} onChange={setView} />;
+        const tools = <FilterBar s={s} cols={cols} view={view} onChange={setView} boardId={board.id} showGroup={tab === 'table'} activeViewId={activeViewId} setActiveViewId={setActiveViewId} />;
         if (tab === 'table') return <BoardTable boardId={board.id} s={s} view={view} onOpen={setOpenId} tools={tools} />;
         return (
           <>

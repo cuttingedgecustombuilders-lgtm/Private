@@ -232,3 +232,45 @@ test('labels: duplicate names are caught case-insensitively and both rows are fl
   assert.ok(e.a && e.b);
 });
 test('labels: at most 12', () => assert.ok(validateLabels(Array.from({ length: MAX_LABELS + 1 }, (_, i) => lab(`l${i}`, `L${i}`)))['*']));
+
+// ------------------------------------------------------------------ group by
+import { groupItems } from '../lib/view';
+import type { State, Item, Column } from '../lib/types';
+import { seed } from '../lib/seed';
+test('group by status: label order, empty groups left out, unset items last', () => {
+  const s: State = seed();
+  const cols = s.columns.filter((c) => c.boardId === 'b1');
+  const items = s.items.filter((i) => i.boardId === 'b1');
+  const g = groupItems(items, s, cols, 'c-status')!;
+  assert.deepEqual(g.map((x) => [x.title, x.items.length]), [['Done', 2], ['In progress', 1], ['Blocked', 1], ['In review', 1], ['Planned', 2], ['No status', 1]]);
+  assert.equal(g.reduce((n, x) => n + x.items.length, 0), items.length, 'every item appears exactly once');
+});
+test('group by people: an item with two owners shows under both; unassigned last', () => {
+  const s: State = seed();
+  const cols = s.columns.filter((c) => c.boardId === 'b1');
+  const items = s.items.filter((i) => i.boardId === 'b1');
+  const g = groupItems(items, s, cols, 'c-owner')!;
+  const jon = g.find((x) => x.title === 'Jon Kessler')!; const ana = g.find((x) => x.title === 'Ana Lopes')!;
+  assert.ok(jon.items.some((i) => i.name === 'Record onboarding walkthrough') && ana.items.some((i) => i.name === 'Record onboarding walkthrough'));
+  assert.equal(g.at(-1)!.title, 'Unassigned');
+  assert.equal(g.at(-1)!.items.length, 1);
+});
+test('group by date buckets around a fixed "today"', () => {
+  const s: State = seed();
+  const cols = s.columns.filter((c) => c.boardId === 'b1');
+  const items = s.items.filter((i) => i.boardId === 'b1');
+  const g = groupItems(items, s, cols, 'c-due', new Date(2026, 10, 27))!;       // 27 Nov 2026
+  const by = Object.fromEntries(g.map((x) => [x.title, x.items.map((i) => i.id).sort()]));
+  assert.deepEqual(by['Past'], ['i1', 'i3', 'i8']);         // Nov 18, Nov 21, Oct 30
+  assert.deepEqual(by['Today'], ['i2']);
+  assert.deepEqual(by['Next 7 days'], ['i4']);              // Dec 2
+  assert.deepEqual(by['Later'], ['i6', 'i7']);              // Dec 15, Dec 10
+  assert.deepEqual(by['No date'], ['i5']);
+});
+test('group by: a missing or unsupported column means no grouping', () => {
+  const s: State = seed(); const cols = s.columns.filter((c) => c.boardId === 'b1');
+  assert.equal(groupItems([], s, cols, null), null);
+  assert.equal(groupItems([], s, cols, 'c-notes'), null);          // text column
+  assert.equal(groupItems([], s, cols, 'nope'), null);
+});
+void ({} as Item); void ({} as Column);

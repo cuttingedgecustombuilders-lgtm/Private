@@ -5,7 +5,7 @@ import { Popover } from './Popover';
 import { DateCell, TimelineCell, NameCell, NumberCell, PeopleCell, StatusCell, TextCell } from './Cells';
 import * as store from '@/lib/store';
 import { canEdit } from '@/lib/store';
-import { applyView, activeFilterCount, type ViewSettings } from '@/lib/view';
+import { applyView, activeFilterCount, groupItems, type VGroup, type ViewSettings } from '@/lib/view';
 import { stepTarget } from '@/lib/order';
 import { LabelEditor } from './LabelEditor';
 import type { CellValue, Column, ColumnType, Group, Item, State } from '@/lib/types';
@@ -51,7 +51,7 @@ interface Dnd {
   canReorderItems: boolean;          // false while a sort or filter is on: the visible order is not the real order
   announce: (m: string) => void;
 }
-const REASON = 'Clear the sort and filters to reorder items';
+const REASON = 'Clear the sort, filters and grouping to reorder items';
 const sameHint = (a: Hint, b: Hint) => JSON.stringify(a) === JSON.stringify(b);
 function startDrag(e: React.DragEvent, d: NonNullable<Drag>, dnd: Dnd, preview: string) {
   e.dataTransfer.setData('text/plain', d.id);
@@ -135,12 +135,16 @@ function ColumnHeader({ col, cols, ro, dnd, s }: { col: Column; cols: Column[]; 
   );
 }
 
-function GroupBlock({ group, groups, cols, s, boardId, view, onOpen, dnd }: { group: Group; groups: Group[]; cols: Column[]; s: State; boardId: string; view: ViewSettings; onOpen: (id: string) => void; dnd: Dnd }) {
-  const all = s.items.filter((i) => i.groupId === group.id);
-  const items = applyView(all, s, cols, view);
+function GroupBlock({ group: realGroup, groups, cols, s, boardId, view, onOpen, dnd, virtual }: { group: Group; groups: Group[]; cols: Column[]; s: State; boardId: string; view: ViewSettings; onOpen: (id: string) => void; dnd: Dnd; virtual?: VGroup }) {
+  // `virtual` = a group made by "group by": it only shows items, it is not a real group you can rename, move or add to
+  const [vCollapsed, setVCollapsed] = useState(false);
+  const group: Group = virtual ? { id: `v-${virtual.key}`, boardId, title: virtual.title, tone: virtual.tone, position: 0, collapsed: vCollapsed } : realGroup;
+  const all = virtual ? virtual.items : s.items.filter((i) => i.groupId === group.id);
+  const items = virtual ? virtual.items : applyView(all, s, cols, view);
   const ordered = [...all].sort((a, b) => a.position - b.position);
-  const filtered = activeFilterCount(view) > 0;
+  const filtered = !virtual && activeFilterCount(view) > 0;
   const ro = !canEdit(s);
+  const chromeRo = ro || !!virtual;          // group header controls are for real groups only
   const [draft, setDraft] = useState<string | null>(null);
   const span = cols.length + 2;
   return (
@@ -174,12 +178,12 @@ function GroupBlock({ group, groups, cols, s, boardId, view, onOpen, dnd }: { gr
         }
       }}>
       <div className="grp">
-        {!ro && <button className="grip" draggable aria-label={`Drag to reorder group ${group.title}`} title="Drag to reorder"
+        {!chromeRo && <button className="grip" draggable aria-label={`Drag to reorder group ${group.title}`} title="Drag to reorder"
           onDragStart={(e) => startDrag(e, { kind: 'group', id: group.id }, dnd, 'section')} onDragEnd={() => endDrag(dnd)}><Icon name="grip" /></button>}
         <button className="chev" aria-expanded={!group.collapsed} aria-label={`${group.collapsed ? 'Expand' : 'Collapse'} ${group.title}`}
-          onClick={() => store.updateGroup(group.id, { collapsed: !group.collapsed })}><Icon name="chev" /></button>
+          onClick={() => (virtual ? setVCollapsed((v) => !v) : store.updateGroup(group.id, { collapsed: !group.collapsed }))}><Icon name="chev" /></button>
         <span className="dot" />
-        {ro ? <span style={{ fontWeight: 600 }}>{group.title}</span> : draft === null ? (
+        {chromeRo ? <span style={{ fontWeight: 600 }}>{group.title}</span> : draft === null ? (
           <button className="txt" style={{ width: 'auto', fontWeight: 600 }} onClick={() => setDraft(group.title)} aria-label={`Rename group ${group.title}`}>{group.title}</button>
         ) : (
           <input className="cellinp" style={{ width: 220 }} autoFocus value={draft} aria-label="Group name" onChange={(e) => setDraft(e.target.value)}
@@ -187,7 +191,7 @@ function GroupBlock({ group, groups, cols, s, boardId, view, onOpen, dnd }: { gr
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setDraft(null); }} />
         )}
         <span className="ct">{filtered ? `${items.length} of ${all.length}` : items.length}</span>
-        {!ro && <Popover label={`${group.title} group menu`}
+        {!chromeRo && <Popover label={`${group.title} group menu`}
           trigger={({ toggle, ref, open }) => (
             <button ref={ref} className="btn ghost sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`${group.title} group menu`}><Icon name="more" /></button>
           )}>
@@ -267,7 +271,9 @@ function GroupBlock({ group, groups, cols, s, boardId, view, onOpen, dnd }: { gr
                 </td>
               </tr>
             ))}
-            <AddItemRow boardId={boardId} groupId={group.id} span={span} ro={ro} />
+            {virtual ? (
+              <tr className="addrow"><td colSpan={span} style={{ paddingLeft: 'var(--space-6)' }}>Clear the grouping to add or move items.</td></tr>
+            ) : <AddItemRow boardId={boardId} groupId={group.id} span={span} ro={ro} />}
           </tbody>
         </table>
         </div>
@@ -284,7 +290,8 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
   const [drag, setDrag] = useState<Drag>(null);
   const [hint, setHint] = useState<Hint>(null);
   const [msg, setMsg] = useState('');
-  const dnd: Dnd = { drag, setDrag, hint, setHint, announce: setMsg, canReorderItems: !view.sortColId && activeFilterCount(view) === 0 };
+  const vgroups = useMemo(() => (view.groupBy ? groupItems(applyView(s.items.filter((i) => i.boardId === boardId), s, cols, view), s, cols, view.groupBy) : null), [s, boardId, cols, view]);
+  const dnd: Dnd = { drag, setDrag, hint, setHint, announce: setMsg, canReorderItems: !view.sortColId && activeFilterCount(view) === 0 && !view.groupBy };
   return (
     <>
       <div className="toolbar">
@@ -314,7 +321,10 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
             <p>Add a group, then drop your first item in it.</p>
           </div>
         )}
-        {groups.map((g) => <GroupBlock key={g.id} group={g} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} />)}
+        {vgroups ? (vgroups.length === 0
+          ? <div className="empty card"><h2>Nothing to show</h2><p>No items match your filters.</p></div>
+          : vgroups.map((v) => <GroupBlock key={v.key} group={groups[0]} virtual={v} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} />))
+          : groups.map((g) => <GroupBlock key={g.id} group={g} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} />)}
         <form onSubmit={async (e) => { e.preventDefault(); if (newGroup.trim()) { await store.createGroup(boardId, newGroup.trim()); setNewGroup(''); } }}
           style={{ display: 'flex', gap: 'var(--space-3)', maxWidth: 420 }}>
           <label className="sr-only" htmlFor="new-group">New group name</label>

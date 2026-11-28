@@ -17,7 +17,7 @@ Link/email/phone/rating columns,columns,could,yes,no,
 Formula column,columns,could,yes,no,
 Connect boards and mirror columns,columns,could,yes,no,hard: cross-board data
 Drag to reorder items and groups,boards,must,yes,yes,"Drag handles on rows, groups and columns; items also move between groups and onto collapsed or empty groups; keyboard route through the menus (Move up/down, Move to group, Move left/right); off while a sort or filter is on, with the reason shown"
-Filter sort and group-by,boards,must,yes,partial,"filter by status and person, search, sort by any column; group-by missing; not saved per board"
+Filter sort and group-by,boards,must,yes,yes,"Filter by status and person, search, sort by any column, group by status, owner or due date (table view); shared saved views per board (save, update, delete, apply); database table and rules in migration 20261128000100"
 Item detail panel with updates feed,items,must,yes,yes,"drawer with all fields, updates feed, activity tab; no rich text or files"
 @mentions and notifications,collaboration,should,yes,yes,"@Name in updates is parsed and highlighted; mentions, assignments and automations notify; inbox with unread state and deep link; no email or push"
 Subitems,items,should,yes,no,

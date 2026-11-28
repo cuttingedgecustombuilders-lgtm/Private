@@ -32,6 +32,8 @@ export interface Notification {
 export type Plan = 'free' | 'basic' | 'standard' | 'pro';
 export interface FormQuestion { columnId: string | 'name'; label: string; required: boolean }
 export interface FormConfig { id: string; boardId: string; slug: string; title: string; intro: string; enabled: boolean; questions: FormQuestion[] }
+export interface SavedViewSettings { search: string; statusIds: string[]; personIds: string[]; sortColId: string | null; sortDir: 'asc' | 'desc'; groupBy: string | null }
+export interface SavedView { id: string; boardId: string; name: string; settings: SavedViewSettings; createdBy: string; createdAt: string }
 export interface Workspace { id: string; name: string }
 
 export interface State {
@@ -46,6 +48,7 @@ export interface State {
   seats: number;
   annual: boolean;
   forms: FormConfig[];
+  savedViews: SavedView[];
   members: Member[];
   automations: Automation[];
   notifications: Notification[];

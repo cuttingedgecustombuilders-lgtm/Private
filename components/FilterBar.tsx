@@ -2,14 +2,20 @@
 import { Icon } from './Icon';
 import { Popover } from './Popover';
 import { activeFilterCount, emptyView, type ViewSettings } from '@/lib/view';
+import { ViewsMenu } from './ViewsMenu';
 import type { Column, State } from '@/lib/types';
 
 const toggle = (arr: string[], id: string) => (arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
 
-export function FilterBar({ s, cols, view, onChange }: { s: State; cols: Column[]; view: ViewSettings; onChange: (v: ViewSettings) => void }) {
+export function FilterBar({ s, cols, view, onChange, boardId, showGroup, activeViewId, setActiveViewId }: {
+  s: State; cols: Column[]; view: ViewSettings; onChange: (v: ViewSettings) => void;
+  boardId: string; showGroup: boolean; activeViewId: string | null; setActiveViewId: (id: string | null) => void;
+}) {
   const statusCol = cols.find((c) => c.type === 'status');
   const n = activeFilterCount(view);
   const sortCol = cols.find((c) => c.id === view.sortColId);
+  const groupable = cols.filter((c) => c.type === 'status' || c.type === 'people' || c.type === 'date');
+  const groupCol = groupable.find((c) => c.id === view.groupBy);
   return (
     <>
       <div className="searchbox">
@@ -70,7 +76,28 @@ export function FilterBar({ s, cols, view, onChange }: { s: State; cols: Column[
           </>
         )}
       </Popover>
-      {(n > 0 || sortCol) && <button className="chip" onClick={() => onChange(emptyView)}>Clear all</button>}
+      {showGroup && (
+        <Popover label="Group by"
+          trigger={({ toggle: t, ref, open }) => (
+            <button ref={ref} className={`chip${groupCol ? ' on' : ''}`} onClick={t} aria-haspopup="menu" aria-expanded={open}>
+              <Icon name="table" /> {groupCol ? `Group · ${groupCol.title}` : 'Group'}
+            </button>
+          )}>
+          {(close) => (
+            <>
+              <div className="menuhead">Group items by</div>
+              <button role="menuitemradio" aria-checked={!groupCol} className="opt" onClick={() => { onChange({ ...view, groupBy: null }); close(); }}>The board&apos;s own groups {!groupCol && <span className="tick"><Icon name="check" /></span>}</button>
+              {groupable.map((c) => (
+                <button key={c.id} role="menuitemradio" aria-checked={view.groupBy === c.id} className="opt" onClick={() => { onChange({ ...view, groupBy: c.id }); close(); }}>
+                  {c.title} {view.groupBy === c.id && <span className="tick"><Icon name="check" /></span>}
+                </button>
+              ))}
+            </>
+          )}
+        </Popover>
+      )}
+      <ViewsMenu boardId={boardId} s={s} view={view} setView={onChange} activeId={activeViewId} setActiveId={setActiveViewId} />
+      {(n > 0 || sortCol || groupCol) && <button className="chip" onClick={() => { onChange(emptyView); setActiveViewId(null); }}>Clear all</button>}
     </>
   );
 }

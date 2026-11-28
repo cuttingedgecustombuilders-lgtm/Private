@@ -66,6 +66,7 @@ export function seed(): State {
     seats: 5,
     annual: true,
     forms: [],
+    savedViews: [],
     members: [
       { id: 'm1', userId: 'u1', email: 'maya@studio.example', role: 'admin', pending: false },
       { id: 'm2', userId: 'u2', email: 'jon@studio.example', role: 'member', pending: false },

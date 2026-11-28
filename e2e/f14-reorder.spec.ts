@@ -114,10 +114,10 @@ test.describe('F14 drag to reorder items, groups and columns (and the keyboard r
     const g = grip(page, 'Legal review of terms');
     await expect(g).toHaveAttribute('aria-disabled', 'true');
     await expect(g).toHaveAttribute('draggable', 'false');
-    await expect(g).toHaveAttribute('title', /Clear the sort and filters/);
+    await expect(g).toHaveAttribute('title', /Clear the sort, filters and grouping/);
     await page.getByRole('button', { name: 'Actions for Legal review of terms' }).click();
     await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
-    await expect(page.getByText('Clear the sort and filters to reorder items')).toBeVisible();
+    await expect(page.getByText('Clear the sort, filters and grouping to reorder items')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Clear all' }).click();
     await expect(grip(page, 'Legal review of terms')).toHaveAttribute('aria-disabled', 'false');

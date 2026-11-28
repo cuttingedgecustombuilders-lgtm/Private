@@ -6,7 +6,7 @@ import { seed } from './seed';
 import { PLAN_INFO } from './plans';
 import { reorder } from './order';
 import { validateLabels } from './labels';
-import type { StatusLabel, FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
+import type { SavedView, SavedViewSettings, StatusLabel, FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
 const KEY = 'weekly-horse:v2';
 let state: State = seed();
@@ -283,6 +283,25 @@ export async function deleteUpdate(id: string) {
   state = { ...state, updates: state.updates.filter((u) => u.id !== id) }; emit(); await wait();
 }
 
+// ---- saved views: a name for a combination of search, filters, sort and grouping, shared with the board ----
+export const MAX_VIEW_NAME = 40;
+export async function saveView(boardId: string, name: string, settings: SavedViewSettings): Promise<{ ok: true; view: SavedView } | { ok: false; error: string }> {
+  if (!editable()) return { ok: false, error: 'You have view-only access.' };
+  const n = name.trim();
+  if (!n) return { ok: false, error: 'Give the view a name.' };
+  if (n.length > MAX_VIEW_NAME) return { ok: false, error: `Use ${MAX_VIEW_NAME} characters or fewer.` };
+  if (state.savedViews.some((v) => v.boardId === boardId && v.name.toLowerCase() === n.toLowerCase())) return { ok: false, error: 'This board already has a view with that name.' };
+  const view: SavedView = { id: uid('sv'), boardId, name: n, settings: { ...settings, statusIds: [...settings.statusIds], personIds: [...settings.personIds] }, createdBy: state.currentUserId, createdAt: new Date().toISOString() };
+  state = { ...state, savedViews: [...state.savedViews, view] }; emit(); await wait(); return { ok: true, view };
+}
+export async function updateView(id: string, settings: SavedViewSettings) {
+  if (!editable()) return;
+  state = { ...state, savedViews: state.savedViews.map((v) => (v.id === id ? { ...v, settings: { ...settings, statusIds: [...settings.statusIds], personIds: [...settings.personIds] } } : v)) }; emit(); await wait();
+}
+export async function deleteView(id: string) {
+  if (!editable()) return;
+  state = { ...state, savedViews: state.savedViews.filter((v) => v.id !== id) }; emit(); await wait();
+}
 // ---- automations ----
 export async function createAutomation(boardId: string, name: string, trigger: Trigger, action: Action): Promise<Automation> {
   if (!editable()) throw new Error('You have view-only access.');
