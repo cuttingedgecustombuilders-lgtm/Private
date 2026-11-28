@@ -283,7 +283,7 @@ table.bt{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed
 .plainlist li>span{flex:none}
 .crumbname{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top{min-width:0}
-@media (max-width:600px){.hide-sm{display:none}.top .btn{padding:0 var(--space-4)}.top .btn .ct2{display:none}}
+@media (max-width:600px){.top .btn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.top .btn{position:relative}.hide-sm{display:none}.top .btn{padding:0 var(--space-4)}.top .btn .ct2{display:none}}
 /* timeline */
 .tlwrap{overflow:hidden}
 .tlgrid{overflow:auto;max-height:70vh}

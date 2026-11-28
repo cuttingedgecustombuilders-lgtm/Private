@@ -157,20 +157,20 @@ test.describe('F18 more than one workspace', () => {
     test('F18-M1 the menu opens as a drawer, switches boards and workspaces, and closes itself', async ({ page }) => {
       await page.goto('/');
       await expect(page.locator('#sidebar')).not.toBeVisible();                           // closed: out of the way and out of the tab order
-      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
       await expect(page.locator('#sidebar')).toBeVisible();
       await page.locator('#sidebar').getByRole('link', { name: 'Client onboarding' }).click();
       await expect(page.getByRole('heading', { name: 'Client onboarding', level: 1 })).toBeVisible();
       await expect(page.locator('#sidebar')).not.toBeVisible();                           // closed after choosing
-      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
       await page.keyboard.press('Escape');
       await expect(page.locator('#sidebar')).not.toBeVisible();
-      await expect(page.getByRole('button', { name: 'Menu' })).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     });
     test('F18-M2 the workspace switcher works inside the drawer', async ({ page }) => {
       await page.goto('/');
-      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
       await switcher(page).click();
       await page.getByRole('menuitem', { name: 'New workspace…' }).click();
       await page.locator('#wsn').fill('On my phone');

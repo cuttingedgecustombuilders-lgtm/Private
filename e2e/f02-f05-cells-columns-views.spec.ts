@@ -119,7 +119,7 @@ test.describe('F02 status, F03 columns, F04 assign, F05 views', () => {
     await page.goto('/boards/b1');
     await page.getByRole('tab', { name: 'Board' }).click();
     await page.getByLabel('Move Legal review of terms to another lane').selectOption({ label: 'Blocked' });
-    await expect(page.getByRole('status')).toContainText('Legal review of terms moved to Blocked');
+    await expect(page.locator('.lanes [role=status]')).toContainText('Legal review of terms moved to Blocked');
   });
 
   test('F05-A1 kanban, calendar, timeline have no axe violations', async ({ page }) => {

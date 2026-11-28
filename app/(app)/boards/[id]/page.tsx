@@ -74,9 +74,9 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
             )}
           </Popover>
         )}
-        <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('automations')}><Icon name="bell" /> Automate{s.automations.filter((a) => a.boardId === board.id && a.enabled).length > 0 && <span className="ct2 num">{s.automations.filter((a) => a.boardId === board.id && a.enabled).length}</span>}</button>
-        <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('form')}><Icon name="text" /> Form</button>
-        <button className="btn" onClick={() => setDialog('share')}><Icon name="share" /> Share</button>
+        <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('automations')}><Icon name="bell" /> <span className="lbl">Automate</span>{s.automations.filter((a) => a.boardId === board.id && a.enabled).length > 0 && <span className="ct2 num">{s.automations.filter((a) => a.boardId === board.id && a.enabled).length}</span>}</button>
+        <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('form')}><Icon name="text" /> <span className="lbl">Form</span></button>
+        <button className="btn" onClick={() => setDialog('share')}><Icon name="share" /> <span className="lbl">Share</span></button>
       </header>
       <div className="sr-only" role="status" aria-live="polite">{note}</div>
       {!canEdit(s) && <p className="banner" role="status">You have view-only access to this workspace. You can look around, filter and read, but not change anything.</p>}
