@@ -8,7 +8,7 @@ Add/rename/delete/reorder columns,columns,must,yes,yes,"add, rename, delete and 
 Status column with custom labels,columns,must,yes,yes,"Label editor: rename, recolour, add (up to 12), remove, reorder; removing clears the label on items and pauses automations that need it, and says so first; same rules as the database function update_status_labels"
 People column,columns,must,yes,yes,multi-select popover
 Date column,columns,must,yes,yes,native date input; overdue and today styling
-Text and long text columns,columns,must,yes,partial,single-line text only
+Text and long text columns,columns,must,yes,yes,"Text (one line) and Long text (several lines, up to 5,000 characters, shown on one line in the grid, edited in a box with Ctrl or Cmd+Enter to save and a character count); works in the item panel and the public form; database type and limit in migration 20261128000200"
 Numbers column,columns,must,yes,yes,"unit prefix, tabular figures"
 Checkbox and dropdown columns,columns,should,yes,no,
 Timeline (date range) column,columns,should,yes,yes,"start and end pickers, rejects end before start"

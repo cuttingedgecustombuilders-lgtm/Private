@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { Popover } from './Popover';
-import { DateCell, TimelineCell, NameCell, NumberCell, PeopleCell, StatusCell, TextCell } from './Cells';
+import { DateCell, TimelineCell, LongTextCell, NameCell, NumberCell, PeopleCell, StatusCell, TextCell } from './Cells';
 import * as store from '@/lib/store';
 import { canEdit } from '@/lib/store';
 import { applyView, activeFilterCount, groupItems, type VGroup, type ViewSettings } from '@/lib/view';
@@ -17,9 +17,10 @@ const TYPES: { type: ColumnType; label: string; icon: string }[] = [
   { type: 'timeline', label: 'Timeline', icon: 'timeline' },
   { type: 'numbers', label: 'Numbers', icon: 'hash' },
   { type: 'text', label: 'Text', icon: 'text' },
+  { type: 'long_text', label: 'Long text', icon: 'text' },
 ];
 // Column widths in px (layout config, not colour/spacing tokens). The item column takes the rest.
-const COL_W: Record<ColumnType, number> = { status: 150, people: 130, date: 120, timeline: 190, numbers: 130, text: 200 };
+const COL_W: Record<ColumnType, number> = { status: 150, people: 130, date: 120, timeline: 190, numbers: 130, text: 200, long_text: 240 };
 const NAME_MIN = 280;
 const MORE_W = 48;
 const iconFor = (t: ColumnType) => TYPES.find((x) => x.type === t)?.icon ?? 'text';
@@ -38,6 +39,7 @@ export function Cell({ col, item, s }: { col: Column; item: Item; s: State }) {
     }
     case 'timeline': return <TimelineCell col={col} value={value} onChange={set} ro={ro} />;
     case 'numbers': return <NumberCell col={col} value={value} onChange={set} ro={ro} />;
+    case 'long_text': return <LongTextCell col={col} value={value} onChange={set} ro={ro} />;
     default: return <TextCell col={col} value={value} onChange={set} ro={ro} />;
   }
 }

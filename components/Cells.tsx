@@ -113,7 +113,7 @@ export function DateCell({ col, value, done, onChange, ro }: { col: Column; valu
   const inner = <>{late && <Icon name="clock" />} {text}<Sfx>, {col.title}{late ? ', overdue' : ''}</Sfx></>;
   if (ro) return <span className={`${cls} ro`}>{v ? inner : <>No date<Sfx>, {col.title}</Sfx></>}</span>;
   return (
-    <Popover label={`${col.title} date`}
+    <Popover label={`${col.title} date`} kind="dialog"
       trigger={({ open, toggle, ref }) => (
         <button ref={ref} className={cls} onClick={toggle} aria-haspopup="menu" aria-expanded={open}>{inner}</button>
       )}>
@@ -142,6 +142,40 @@ export function TextCell({ col, value, onChange, ro }: { col: Column; value: Cel
   return <EditableText value={typeof value === 'string' ? value : ''} label={col.title} placeholder="Add text" ro={ro} onSave={(v) => onChange(v)} />;
 }
 
+// Long text: shows one line of it in the grid, edits in a small box (several lines, Ctrl or Cmd+Enter to save).
+export const LONG_TEXT_MAX = 5000;
+export function LongTextCell({ col, value, onChange, ro }: { col: Column; value: CellValue; onChange: (v: CellValue) => void; ro?: boolean }) {
+  const full = typeof value === 'string' ? value : '';
+  const preview = full.replace(/\s+/g, ' ').trim();
+  const shown = preview.length > 120 ? `${preview.slice(0, 120)}…` : preview;
+  const [draft, setDraft] = useState(full);
+  if (ro) return <span className={`txt ro${shown ? '' : ' ph'}`}>{shown || 'No text'}<Sfx>, {col.title}</Sfx></span>;
+  const left = LONG_TEXT_MAX - draft.length;
+  return (
+    <Popover label={`${col.title} text`} kind="dialog"
+      trigger={({ open, toggle, ref }) => (
+        <button ref={ref} className={`txt${shown ? '' : ' ph'}`} onClick={() => { setDraft(full); toggle(); }} aria-haspopup="menu" aria-expanded={open}>
+          {shown || 'Add text'}<Sfx>, {col.title}. Edit</Sfx>
+        </button>
+      )}>
+      {(close) => (
+        <form className="ltbox" onSubmit={(e) => { e.preventDefault(); onChange(draft.trim() === '' ? null : draft); close(); }}>
+          <label className="sr-only" htmlFor={`lt-${col.id}`}>{col.title}</label>
+          <textarea id={`lt-${col.id}`} className="inp ta" rows={7} autoFocus value={draft} maxLength={LONG_TEXT_MAX} aria-describedby={`ltc-${col.id}`}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onChange(draft.trim() === '' ? null : draft); close(); } }} />
+          <div className="ltfoot">
+            <span id={`ltc-${col.id}`} className={`help${left < 100 ? ' err' : ''}`} style={{ margin: 0 }}>{left < 500 ? `${left} characters left` : 'Ctrl or Cmd+Enter to save'}</span>
+            <span className="spacer" />
+            <button type="button" className="btn ghost sm" onClick={close}>Cancel</button>
+            <button type="submit" className="btn primary sm">Save</button>
+          </div>
+        </form>
+      )}
+    </Popover>
+  );
+}
+
 export function TimelineCell({ col, value, onChange, ro }: { col: Column; value: CellValue; onChange: (v: CellValue) => void; ro?: boolean }) {
   const range = Array.isArray(value) && value.length === 2 ? (value as string[]) : null;
   const [start, setStart] = useState(range?.[0] ?? '');
@@ -150,7 +184,7 @@ export function TimelineCell({ col, value, onChange, ro }: { col: Column; value:
   const text = range ? `${formatDate(range[0])} – ${formatDate(range[1])}` : 'Set dates';
   if (ro) return <span className={`txt num ro${range ? '' : ' ph'}`}>{range ? text : 'No dates'}<Sfx>, {col.title}</Sfx></span>;
   return (
-    <Popover label={`${col.title} range`}
+    <Popover label={`${col.title} range`} kind="dialog"
       trigger={({ open, toggle, ref }) => (
         <button ref={ref} className={`txt num${range ? '' : ' ph'}`} onClick={() => { setStart(range?.[0] ?? ''); setEnd(range?.[1] ?? ''); toggle(); }}
           aria-haspopup="menu" aria-expanded={open}>{text}<Sfx>, {col.title}</Sfx></button>

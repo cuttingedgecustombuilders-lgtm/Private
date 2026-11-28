@@ -50,6 +50,9 @@ export default function PublicForm({ params }: { params: Promise<{ slug: string 
               return <div className="field" key={id}>{label}<select id={id} className="inp" required={q.required} value={answers[q.columnId] ?? ''} onChange={(e) => set(q.columnId, e.target.value)}>
                 <option value="">Choose one</option>{col.settings.labels?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>;
             }
+            if (col?.type === 'long_text') {
+              return <div className="field" key={id}>{label}<textarea id={id} className="inp ta" rows={5} maxLength={2000} aria-required={q.required} value={answers[q.columnId] ?? ''} onChange={(e) => set(q.columnId, e.target.value)} /></div>;
+            }
             return <div className="field" key={id}>{label}<input id={id} className="inp" aria-required={q.required}
               type={col?.type === 'date' ? 'date' : col?.type === 'numbers' ? 'number' : 'text'} value={answers[q.columnId] ?? ''} onChange={(e) => set(q.columnId, e.target.value)} /></div>;
           })}

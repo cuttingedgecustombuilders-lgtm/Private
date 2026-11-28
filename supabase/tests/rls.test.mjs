@@ -306,3 +306,16 @@ test('saved views: names are unique per board ignoring case, 1 to 40 characters,
   await as(U.B, `delete from saved_views where board_id = $1`, [ids.b1]);
   assert.equal((await svc(`select count(*)::int n from saved_views`)).rows[0].n, 0);
 });
+
+// ------------------------------------------------------------------ long text columns
+test('long text: members can add the column; up to 5000 characters are accepted; search text keeps the first 200', async () => {
+  const col = (await as(U.B, `insert into columns (board_id, type, title) values ($1, 'long_text', 'Details') returning id`, [ids.b1])).rows[0].id;
+  const body = 'line one\nline two\n' + 'x'.repeat(4982);                        // exactly 5000 characters including the newlines
+  await as(U.B, `insert into cell_values (item_id, column_id, value) values ($1, $2, $3)`, [ids.i1, col, JSON.stringify(body)]);
+  const r = (await svc(`select value, text_value from cell_values where item_id = $1 and column_id = $2`, [ids.i1, col])).rows[0];
+  assert.equal(r.value, body, 'newlines survive');
+  assert.equal(r.text_value.length, 200);
+  await assert.rejects(() => as(U.B, `update cell_values set value = $3 where item_id = $1 and column_id = $2`, [ids.i1, col, JSON.stringify(body + 'y')]), /limited to 5000/);
+  await assert.rejects(() => as(U.C, `insert into columns (board_id, type, title) values ($1, 'long_text', 'Nope')`, [ids.b1]), /row-level security/);
+  await assert.rejects(() => as(U.B, `insert into columns (board_id, type, title) values ($1, 'made_up', 'Bad')`, [ids.b1]), /check constraint/);
+});

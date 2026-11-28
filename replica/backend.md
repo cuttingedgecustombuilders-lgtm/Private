@@ -54,6 +54,7 @@ The functions in `lib/store.ts` become calls to the database. They already have 
 | --- | --- |
 | `createBoard` | insert into `boards` (the trigger enforces the Free limit; map the `board_limit` error to the upgrade message) |
 | `moveItem`, `moveGroup`, `moveColumn` | update `position` (and `group_id` for an item) on `items`, `groups`, `columns`; `lib/order.ts` computes the new number and works unchanged. Reorder in one transaction when it renumbers. |
+| long text columns | `columns.type = 'long_text'` and a 5,000 character limit checked by the `project_cell` trigger (migration `20261128000200`) |
 | `createGroup`, `updateGroup`, `createItem`, `renameItem`, `archiveItem`, `createColumn`, `renameColumn`, `deleteColumn` | insert, update or delete on the same-named table |
 | `saveView`, `updateView`, `deleteView` | insert, update, delete on `saved_views` (migration `20261128000100`) |
 | `updateStatusLabels` | `select update_status_labels(column_id, labels)` (migration `20261128000000`) |

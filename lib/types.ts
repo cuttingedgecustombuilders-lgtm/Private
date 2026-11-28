@@ -1,6 +1,6 @@
 // Shapes follow replica/architecture.md. Cell values are typed per column type.
 export type Tone = 'sage' | 'amber' | 'coral' | 'sky' | 'violet' | 'rose' | 'slate' | 'teal';
-export type ColumnType = 'status' | 'people' | 'date' | 'timeline' | 'text' | 'numbers';
+export type ColumnType = 'status' | 'people' | 'date' | 'timeline' | 'text' | 'long_text' | 'numbers';
 
 export interface User { id: string; name: string; initials: string; tone: Tone }
 export interface StatusLabel { id: string; name: string; tone: Tone }

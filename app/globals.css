@@ -414,3 +414,7 @@ section.card.drop-into{box-shadow:0 0 0 2px var(--color-accent)}
 
 /* on a phone the pinned item column would leave almost no room for the other columns, so it scrolls with them */
 @media (max-width:700px){.bt td:first-child,.bt th:first-child{position:static}.bt th:first-child{position:relative}}
+
+/* long text cell */
+.ltbox{display:grid;gap:var(--space-3);width:min(360px,calc(100vw - var(--space-7)));padding:var(--space-3)}
+.ltfoot{display:flex;align-items:center;gap:var(--space-3)}

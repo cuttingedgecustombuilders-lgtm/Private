@@ -109,3 +109,18 @@ Both were caught by the existing tests the moment the new handle went in, before
 - Actual: the second board opened with the first board's search and tab still applied.
 - Evidence: found by reading the board page while adding saved views; test F16-E5 locks it in.
 - Status: fixed. A different board starts clean.
+
+## Found and fixed while building the long text column (2026-11-28)
+
+### BUG-013: Pop-ups could open partly off the screen
+- Severity: S2
+- Steps: open the editor of a cell in a column near the right edge of the screen.
+- Actual: the panel was placed under its button with no check, so its right side (and the Save button) sat outside the window and could not be reached.
+- Evidence: failing test F17-H1 ("element is not stable") and the position measured by hand.
+- Status: fixed. Every pop-up is shifted in from the screen edges and flips above its button when there is no room below. Test F17-E4 checks it at the right edge and on a phone.
+
+### BUG-014: Pop-ups holding form fields were announced as menus
+- Severity: S3
+- Screen: S05 cell editors for long text, date and timeline
+- Evidence: axe `aria-required-children`: a menu must contain menu items, not a text box.
+- Status: fixed. Panels that hold fields are now dialogs; only lists of choices are menus.

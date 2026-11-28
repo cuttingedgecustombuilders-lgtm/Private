@@ -266,8 +266,11 @@ function applyCell(itemId: string, columnId: string, value: CellValue, depth: nu
   }
   if (col.type === 'status' && prev !== value) fire(item.boardId, itemId, { type: 'status_changed', columnId, labelId: typeof value === 'string' ? value : null }, depth);
 }
+export const MAX_LONG_TEXT = 5000;
 export async function setCell(itemId: string, columnId: string, value: CellValue) {
   if (!editable()) return;
+  const col = state.columns.find((c) => c.id === columnId);
+  if (col?.type === 'long_text' && typeof value === 'string' && value.length > MAX_LONG_TEXT) return;   // the editor stops this earlier; this is the backstop
   applyCell(itemId, columnId, value, 0); emit(); await wait();
 }
 export async function addUpdate(itemId: string, body: string): Promise<Update> {
