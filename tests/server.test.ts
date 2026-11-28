@@ -274,3 +274,40 @@ test('group by: a missing or unsupported column means no grouping', () => {
   assert.equal(groupItems([], s, cols, 'nope'), null);
 });
 void ({} as Item); void ({} as Column);
+
+// ------------------------------------------------------------------ CSV export
+import { csvCell, toCsv, boardCsv, csvFileName } from '../lib/csv';
+test('csv: quoting, quotes, line breaks, commas, numbers and empty values', () => {
+  assert.equal(csvCell('plain'), 'plain');
+  assert.equal(csvCell('a,b'), '"a,b"');
+  assert.equal(csvCell('say "hi"'), '"say ""hi"""');
+  assert.equal(csvCell('line1\nline2'), '"line1\nline2"');
+  assert.equal(csvCell(1200), '1200');
+  assert.equal(csvCell(-5), '-5', 'a real negative number is not treated as a formula');
+  assert.equal(csvCell(null), ''); assert.equal(csvCell(undefined), '');
+  assert.equal(csvCell('Café ☕'), 'Café ☕');
+});
+test('csv: text that a spreadsheet would run as a formula is made harmless', () => {
+  for (const evil of ['=1+1', '+SUM(A1)', '-2+3', '@cmd', '=HYPERLINK("http://x")', '\tTAB']) assert.ok(csvCell(evil).startsWith("'") || csvCell(evil).startsWith('"\''), evil);
+  assert.equal(csvCell('=1+1'), "'=1+1");
+  assert.equal(csvCell('safe = fine'), 'safe = fine');
+});
+test('csv: starts with a byte order mark and ends rows with CRLF', () => {
+  const out = toCsv([['a', 'b'], ['1', '2']]);
+  assert.equal(out.charCodeAt(0), 0xfeff); assert.equal(out, '﻿a,b\r\n1,2\r\n');
+});
+test('csv: a board exports every item with every column in board order, using names not ids', () => {
+  const s = seed();
+  const out = boardCsv(s, 'b1').replace('﻿', '').split('\r\n').filter(Boolean);
+  assert.equal(out[0], 'Group,Item,Parent item,Status,Owner,Due,Timeline,Budget,Notes');
+  assert.equal(out.length, 1 + s.items.filter((i) => i.boardId === 'b1' && !i.parentId).length + s.items.filter((i) => i.boardId === 'b1' && i.parentId).length);
+  assert.ok(out.some((r) => r.startsWith('This sprint,Finalise pricing page copy,,Done,Maya Rivera,2026-11-18,2026-11-09 to 2026-11-18,1200,Signed off by Maya')));
+  assert.ok(out.some((r) => r.includes('Record onboarding walkthrough,,In progress,Jon Kessler; Ana Lopes')), 'two owners joined');
+  assert.ok(!out.join('\n').includes('l-done') && !out.join('\n').includes('u2'), 'no internal ids leak');
+});
+test('csv: file names are safe and dated', () => {
+  assert.equal(csvFileName('Q4 launch plan', new Date('2026-11-28T10:00:00Z')), 'Q4-launch-plan-2026-11-28.csv');
+  assert.equal(csvFileName('../../etc/passwd'), `etc-passwd-${new Date().toISOString().slice(0, 10)}.csv`);
+  assert.equal(csvFileName('???').startsWith('board-'), true);
+  assert.ok(csvFileName('Café ☕ plan').startsWith('Café-plan-'));
+});

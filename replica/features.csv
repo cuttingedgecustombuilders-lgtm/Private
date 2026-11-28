@@ -45,5 +45,5 @@ Same features on phone and tablet (responsive and installable web app),platform,
 "Visible saved state, automatic retry and offline queue",reliability,should,no,no,"Entrepreneur fix 5: 54 bug, 24 slow, 9 lost-work reviews"
 "Help text that matches the current screens, with a reply path",support,should,no,no,Entrepreneur fix 6: 23 reviews. Mostly operations
 My Work view across all boards,navigation,should,no,no,"Entrepreneur fix 7: thin, 1 review"
-Export a board to CSV,boards,should,no,no,Launch plan blocker: trust. Not built; the landing page says nothing about export until it is
+Export a board to CSV,boards,should,no,yes,"Board menu > Export to CSV: every item and column in board order, names not ids, subitems with their parent, UTF-8 with a byte order mark for Excel, formula-safe, whole board even when filtered; built in lib/csv.ts so the server can reuse it"
 Viewers and guests do not take a paid seat,billing,must,no,partial,Launch pricing: the seat floor counts only people who edit (billing screen and checkout route); live Stripe untested

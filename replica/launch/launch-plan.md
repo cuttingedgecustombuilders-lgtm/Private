@@ -11,7 +11,7 @@ Prepared 2026-11-28. Order matters: the first section is a list of things that m
 | **Privacy policy and terms of service**, listing every processor (Supabase, Stripe, Resend, the host, analytics) | you, ideally with a lawyer | neither page exists and the listings, sign up and Stripe all need them. I did not draft legal text. |
 | **A refund policy** (decision in `pricing.md`) | you | stated nowhere yet |
 | Move the screens onto the real database and wire cancel, emails and automations (`backend.md`) | needs your Supabase, Stripe and Resend keys | five landing claims depend on it |
-| **Export a board to CSV** | build | people will not trust a tool they cannot leave with their data; the FAQ deliberately says nothing about it, so add the feature before adding the sentence |
+| ~~Export a board to CSV~~ | done 2026-11-28 | built and tested; the landing FAQ now says so |
 | Try the product on a real phone and a real iPad | you, or I with a device | the "same on every screen" claim |
 | Fix the unreviewed colour list in `brand.json`, re-run the sweep | you / me | `brand.md` |
 

@@ -10,7 +10,7 @@ export interface Column {
   position: number;
 }
 export interface Group { id: string; boardId: string; title: string; tone: Tone; position: number; collapsed: boolean }
-export interface Item { id: string; boardId: string; groupId: string; name: string; position: number; createdAt: string }
+export interface Item { id: string; boardId: string; groupId: string; name: string; position: number; createdAt: string; parentId?: string | null }
 export type CellValue = string | number | string[] | null;
 export interface Board { id: string; workspaceId: string; name: string; description: string; tone: Tone }
 export interface Update { id: string; itemId: string; authorId: string; body: string; mentions: string[]; createdAt: string }

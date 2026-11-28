@@ -36,6 +36,7 @@ A claim on the page must be true on the day the page goes public. "Built" means 
 | A form anyone can fill in | yes, route written | run it once against Supabase |
 | A dashboard across your boards | yes | none |
 | Light and dark themes, keyboard operation | yes, scanned and tested | none |
+| Any board exports to a CSV file from its menu | yes in the demo (tested, including formula safety and Excel encoding); the same export builder (`lib/csv.ts`) runs on the server when the data is live | none beyond the data swap |
 | Can I import from another tool? Not yet. | true | none |
 
 The page is **ready as a draft, not ready to publish**: five rows above are waiting on the backend swap, a real-device check or wiring.

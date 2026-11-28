@@ -84,6 +84,7 @@ export default function Welcome() {
           <dt>Do I have to buy several seats?</dt><dd>No. One seat is fine. You see the total before you pay, and viewers and guests are free.</dd>
           <dt>Can I cancel any time?</dt><dd>Yes. Open Plans and billing and choose Cancel plan. It works on any device, and your boards stay.</dd>
           <dt>Does it work on my phone?</dt><dd>It opens in your phone’s browser as the full product. There is no separate app.</dd>
+          <dt>Can I take my data with me?</dt><dd>Yes. Any board exports to a CSV file from its menu, and it opens in any spreadsheet.</dd>
           <dt>Can I import from another tool?</dt><dd>Not yet.</dd>
           <dt>Who is it for?</dt><dd>Freelancers and teams of one to ten who want a board without the extras.</dd>
         </dl>
