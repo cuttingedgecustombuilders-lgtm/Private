@@ -20,7 +20,7 @@ Drag to reorder items and groups,boards,must,yes,yes,"Drag handles on rows, grou
 Filter sort and group-by,boards,must,yes,yes,"Filter by status and person, search, sort by any column, group by status, owner or due date (table view); shared saved views per board (save, update, delete, apply); database table and rules in migration 20261128000100"
 Item detail panel with updates feed,items,must,yes,yes,"drawer with all fields, updates feed, activity tab; no rich text or files"
 @mentions and notifications,collaboration,should,yes,yes,"@Name in updates is parsed and highlighted; mentions, assignments and automations notify; inbox with unread state and deep link; no email or push"
-Subitems,items,should,yes,no,
+Subitems,items,should,yes,yes,"One level under an item: chevron with done/total badge, add from row menu or inline, own row menu (move, delete), parent delete says how many go with it, filters keep the parent when only a subitem matches, item panel lists them and links back; database trigger enforces one level, same board, parent's group (migration 20261128000400)"
 Activity log per item,items,should,yes,partial,"status, people, number and rename changes logged"
 Kanban view,views,should,yes,yes,"lanes from the first status column, drag and keyboard move"
 Calendar view,views,should,yes,yes,month grid on first date column; no drag to reschedule
@@ -31,7 +31,7 @@ Invite members to a board or workspace,sharing,must,yes,partial,"workspace-level
 Roles and guest access,sharing,should,yes,partial,"gated to paid plans in original per review; roles editable by admins, last admin protected, guests gated to paid plans; roles do not yet restrict editing; Backend pass: roles enforced by row level security, tested with 21 database tests including a second company and viewers; guests limited to boards they are added to"
 WorkForms public intake form,forms,could,yes,partial,"public link, required questions, honeypot, closed state, answers become items; no file upload, no captcha, no custom branding; Backend pass: public submit goes through a database function with server-side validation, rate limit and honeypot"
 Realtime presence and live updates,collaboration,should,yes,no,
-Search across boards,navigation,should,yes,partial,button present but disabled
+Search across boards,navigation,should,yes,yes,"Ctrl/Cmd+K or sidebar button: boards, items, subitems and text columns across every workspace, accent and case blind, ranked, keyboard (combobox + listbox); database search_all function (migration 20261128000500)"
 Plans and billing with seats,billing,could,yes,partial,"own plan names and prices, yearly/monthly, seat count, board limit enforced on Free; no payment provider; Backend pass: Stripe Checkout, Customer Portal and a signature-verified, idempotent webhook written and tested offline; needs Stripe test keys to run live"
 Integrations marketplace,integrations,could,yes,skip,partner ecosystem not rebuildable
 Native mobile apps,platform,could,yes,skip,out of scope for web slice

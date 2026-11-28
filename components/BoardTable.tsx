@@ -1,11 +1,11 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { Popover } from './Popover';
 import { DateCell, TimelineCell, LongTextCell, NameCell, NumberCell, PeopleCell, StatusCell, TextCell } from './Cells';
 import * as store from '@/lib/store';
 import { canEdit } from '@/lib/store';
-import { applyView, activeFilterCount, groupItems, type VGroup, type ViewSettings } from '@/lib/view';
+import { applyView, buildView, childrenFor, activeFilterCount, groupItems, type VGroup, type ViewSettings } from '@/lib/view';
 import { stepTarget } from '@/lib/order';
 import { LabelEditor } from './LabelEditor';
 import type { CellValue, Column, ColumnType, Group, Item, State } from '@/lib/types';
@@ -63,6 +63,58 @@ function startDrag(e: React.DragEvent, d: NonNullable<Drag>, dnd: Dnd, preview: 
   dnd.setDrag(d);
 }
 const endDrag = (dnd: Dnd) => { dnd.setDrag(null); dnd.setHint(null); };
+
+// Subitems: shown under their parent when it is opened. The open/closed state lives with the board.
+interface Subs { expanded: Set<string>; toggle: (id: string) => void; open: (id: string) => void; focusFor: string | null; clearFocus: () => void }
+
+function AddSubRow({ parent, span, subs }: { parent: Item; span: number; subs: Subs }) {
+  const [v, setV] = useState('');
+  const busy = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (subs.focusFor === parent.id) { input.current?.focus(); subs.clearFocus(); } }, [subs.focusFor]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <tr className="addrow subadd">
+      <td colSpan={span}>
+        <label className="sr-only" htmlFor={`sub-${parent.id}`}>Add a subitem to {parent.name}</label>
+        <input ref={input} id={`sub-${parent.id}`} value={v} placeholder="+ Add subitem" onChange={(e) => setV(e.target.value)}
+          onKeyDown={async (e) => {
+            if (e.key === 'Enter' && v.trim() && !busy.current) { busy.current = true; try { await store.createSubitem(parent.id, v.trim()); setV(''); } finally { busy.current = false; } }
+            if (e.key === 'Escape') setV('');
+          }} />
+      </td>
+    </tr>
+  );
+}
+
+function SubRow({ item, siblings, cols, s, ro, canOrder, onOpen, dnd }: { item: Item; siblings: Item[]; cols: Column[]; s: State; ro: boolean; canOrder: boolean; onOpen: (id: string) => void; dnd: Dnd }) {
+  const up = stepTarget(siblings, item.id, -1), down = stepTarget(siblings, item.id, 1);
+  return (
+    <tr className="subrow">
+      <td className="name"><div className="nm">
+        <span className="subtick" aria-hidden="true" />
+        <NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} ro={ro} />
+        <button className="openbtn" onClick={() => onOpen(item.id)} aria-label={`Open ${item.name}`}>Open</button></div></td>
+      {cols.map((c) => <td key={c.id} className={c.type === 'numbers' ? 'right' : undefined}><Cell col={c} item={item} s={s} /></td>)}
+      <td>
+        {!ro && <Popover label={`${item.name} actions`} align="right"
+          trigger={({ toggle, ref, open }) => (
+            <button ref={ref} className="btn ghost sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`Actions for subitem ${item.name}`}><Icon name="more" /></button>
+          )}>
+          {(close) => (
+            <>
+              <button role="menuitem" className="opt" disabled={!canOrder || up === undefined} title={canOrder ? undefined : REASON}
+                onClick={() => { store.moveSubitem(item.id, up ?? null); dnd.announce(`Moved ${item.name} up`); close(); }}>Move up</button>
+              <button role="menuitem" className="opt" disabled={!canOrder || down === undefined} title={canOrder ? undefined : REASON}
+                onClick={() => { store.moveSubitem(item.id, down ?? null); dnd.announce(`Moved ${item.name} down`); close(); }}>Move down</button>
+              {!canOrder && <div className="menuhead">{REASON}</div>}
+              <button role="menuitem" className="opt" onClick={() => { store.archiveItem(item.id); close(); }}><Icon name="trash" /> Delete subitem</button>
+            </>
+          )}
+        </Popover>}
+      </td>
+    </tr>
+  );
+}
 
 function AddItemRow({ boardId, groupId, span, ro }: { boardId: string; groupId: string; span: number; ro: boolean }) {
   const [v, setV] = useState('');
@@ -137,11 +189,14 @@ function ColumnHeader({ col, cols, ro, dnd, s }: { col: Column; cols: Column[]; 
   );
 }
 
-function GroupBlock({ group: realGroup, groups, cols, s, boardId, view, onOpen, dnd, virtual }: { group: Group; groups: Group[]; cols: Column[]; s: State; boardId: string; view: ViewSettings; onOpen: (id: string) => void; dnd: Dnd; virtual?: VGroup }) {
+function GroupBlock({ group: realGroup, groups, cols, s, boardId, view, onOpen, dnd, subs, virtual }: { group: Group; groups: Group[]; cols: Column[]; s: State; boardId: string; view: ViewSettings; onOpen: (id: string) => void; dnd: Dnd; subs: Subs; virtual?: VGroup }) {
   // `virtual` = a group made by "group by": it only shows items, it is not a real group you can rename, move or add to
   const [vCollapsed, setVCollapsed] = useState(false);
   const group: Group = virtual ? { id: `v-${virtual.key}`, boardId, title: virtual.title, tone: virtual.tone, position: 0, collapsed: vCollapsed } : realGroup;
-  const all = virtual ? virtual.items : s.items.filter((i) => i.groupId === group.id);
+  const all = virtual ? virtual.items : s.items.filter((i) => i.groupId === group.id && !i.parentId);
+  const { matches, filtering } = buildView(s, cols, view);
+  const doneId = (cols.find((c) => c.type === 'status')?.settings.labels ?? []).find((l) => l.name.trim().toLowerCase() === 'done')?.id;
+  const statusColId = cols.find((c) => c.type === 'status')?.id;
   const items = virtual ? virtual.items : applyView(all, s, cols, view);
   const ordered = [...all].sort((a, b) => a.position - b.position);
   const filtered = !virtual && activeFilterCount(view) > 0;
@@ -220,8 +275,15 @@ function GroupBlock({ group: realGroup, groups, cols, s, boardId, view, onOpen, 
                 {filtered && all.length > 0 ? 'Nothing in this group matches your filters.' : 'Nothing here yet. Type a name below and press Enter.'}
               </td></tr>
             )}
-            {items.map((item) => (
-              <tr key={item.id}
+            {items.map((item) => {
+              const kidsAll = s.items.filter((k) => k.parentId === item.id);
+              const shownKids = childrenFor(item, s, cols, view);
+              const forced = filtering && !matches(item) && shownKids.length > 0;       // found only through a subitem: show it
+              const isOpen = subs.expanded.has(item.id) || forced;
+              const done = doneId && statusColId ? kidsAll.filter((k) => s.cells[`${k.id}:${statusColId}`] === doneId).length : null;
+              return (
+              <Fragment key={item.id}>
+              <tr
                 className={`${dnd.hint?.kind === 'item' && dnd.hint.id === item.id ? `drop-${dnd.hint.where}` : ''}${dnd.drag?.kind === 'item' && dnd.drag.id === item.id ? ' dragging' : ''}`}
                 onDragOver={(e) => {
                   if (dnd.drag?.kind !== 'item' || !dnd.canReorderItems || dnd.drag.id === item.id) return;
@@ -243,7 +305,9 @@ function GroupBlock({ group: realGroup, groups, cols, s, boardId, view, onOpen, 
                 <td className="name"><div className="nm">
                   {!ro && <button className="grip" draggable={dnd.canReorderItems} aria-disabled={!dnd.canReorderItems} aria-label={`Drag to reorder ${item.name}`} title={dnd.canReorderItems ? 'Drag to reorder' : REASON}
                     onDragStart={(e) => { if (!dnd.canReorderItems) { e.preventDefault(); return; } startDrag(e, { kind: 'item', id: item.id }, dnd, 'tr'); }} onDragEnd={() => endDrag(dnd)}><Icon name="grip" /></button>}
+                  {kidsAll.length > 0 && <button className="chev subchev" aria-expanded={isOpen} aria-label={`${isOpen ? 'Hide' : 'Show'} subitems of ${item.name}`} onClick={() => subs.toggle(item.id)}><Icon name="chev" /></button>}
                   <NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} ro={ro} />
+                  {kidsAll.length > 0 && <span className="subcount num" title={done === null ? `${kidsAll.length} subitems` : `${done} of ${kidsAll.length} subitems done`}><span aria-hidden="true">{done === null ? kidsAll.length : `${done}/${kidsAll.length}`}</span><span className="sr-only">{done === null ? `${kidsAll.length} subitems` : `${done} of ${kidsAll.length} subitems done`}</span></span>}
                   <button className="openbtn" onClick={() => onOpen(item.id)} aria-label={`Open ${item.name}`}>Open</button></div></td>
                 {cols.map((c) => <td key={c.id} className={c.type === 'numbers' ? 'right' : undefined}><Cell col={c} item={item} s={s} /></td>)}
                 <td>
@@ -256,6 +320,7 @@ function GroupBlock({ group: realGroup, groups, cols, s, boardId, view, onOpen, 
                       const can = dnd.canReorderItems;
                       return (
                         <>
+                          <button role="menuitem" className="opt" onClick={() => { subs.open(item.id); close(); }}>Add subitem</button>
                           <button role="menuitem" className="opt" disabled={!can || up === undefined} title={can ? undefined : REASON}
                             onClick={() => { store.moveItem(item.id, group.id, up ?? null); dnd.announce(`Moved ${item.name} up`); close(); }}>Move up</button>
                           <button role="menuitem" className="opt" disabled={!can || down === undefined} title={can ? undefined : REASON}
@@ -265,14 +330,18 @@ function GroupBlock({ group: realGroup, groups, cols, s, boardId, view, onOpen, 
                             <button key={g.id} role="menuitem" className="opt" onClick={() => { store.moveItem(item.id, g.id, null); dnd.announce(`Moved ${item.name} to ${g.title}`); close(); }}>{g.title}</button>
                           ))}
                           {!can && <div className="menuhead">{REASON}</div>}
-                          <button role="menuitem" className="opt" onClick={() => { store.archiveItem(item.id); close(); }}><Icon name="trash" /> Delete item</button>
+                          <button role="menuitem" className="opt" onClick={() => { store.archiveItem(item.id); close(); }}><Icon name="trash" /> {kidsAll.length > 0 ? `Delete item and its ${kidsAll.length} ${kidsAll.length === 1 ? 'subitem' : 'subitems'}` : 'Delete item'}</button>
                         </>
                       );
                     }}
                   </Popover>}
                 </td>
               </tr>
-            ))}
+              {isOpen && shownKids.map((k) => <SubRow key={k.id} item={k} siblings={kidsAll} cols={cols} s={s} ro={ro} canOrder={dnd.canReorderItems} onOpen={onOpen} dnd={dnd} />)}
+              {isOpen && !ro && !filtering && <AddSubRow parent={item} span={span} subs={subs} />}
+              </Fragment>
+              );
+            })}
             {virtual ? (
               <tr className="addrow"><td colSpan={span} style={{ paddingLeft: 'var(--space-6)' }}>Clear the grouping to add or move items.</td></tr>
             ) : <AddItemRow boardId={boardId} groupId={group.id} span={span} ro={ro} />}
@@ -292,6 +361,13 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
   const [drag, setDrag] = useState<Drag>(null);
   const [hint, setHint] = useState<Hint>(null);
   const [msg, setMsg] = useState('');
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [focusFor, setFocusFor] = useState<string | null>(null);
+  const subs: Subs = {
+    expanded, focusFor, clearFocus: () => setFocusFor(null),
+    toggle: (id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+    open: (id) => { setExpanded((e) => new Set(e).add(id)); setFocusFor(id); },
+  };
   const vgroups = useMemo(() => (view.groupBy ? groupItems(applyView(s.items.filter((i) => i.boardId === boardId), s, cols, view), s, cols, view.groupBy) : null), [s, boardId, cols, view]);
   const dnd: Dnd = { drag, setDrag, hint, setHint, announce: setMsg, canReorderItems: !view.sortColId && activeFilterCount(view) === 0 && !view.groupBy };
   return (
@@ -325,8 +401,8 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
         )}
         {vgroups ? (vgroups.length === 0
           ? <div className="empty card"><h2>Nothing to show</h2><p>No items match your filters.</p></div>
-          : vgroups.map((v) => <GroupBlock key={v.key} group={groups[0]} virtual={v} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} />))
-          : groups.map((g) => <GroupBlock key={g.id} group={g} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} />)}
+          : vgroups.map((v) => <GroupBlock key={v.key} group={groups[0]} virtual={v} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} subs={subs} />))
+          : groups.map((g) => <GroupBlock key={g.id} group={g} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} subs={subs} />)}
         <form onSubmit={async (e) => { e.preventDefault(); if (newGroup.trim()) { await store.createGroup(boardId, newGroup.trim()); setNewGroup(''); } }}
           style={{ display: 'flex', gap: 'var(--space-3)', maxWidth: 420 }}>
           <label className="sr-only" htmlFor="new-group">New group name</label>

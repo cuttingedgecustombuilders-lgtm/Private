@@ -15,14 +15,16 @@ export function activeFilterCount(v: ViewSettings) {
   return (v.search.trim() ? 1 : 0) + (v.statusIds.length ? 1 : 0) + (v.personIds.length ? 1 : 0);
 }
 
-export function applyView(items: Item[], s: State, cols: Column[], v: ViewSettings): Item[] {
+/** The search/filter test and the sort order for a board's view, built once and reused for items and subitems. */
+export function buildView(s: State, cols: Column[], v: ViewSettings) {
   const statusCol = cols.find((c) => c.type === 'status');
   const peopleCols = cols.filter((c) => c.type === 'people');
   const q = v.search.trim().toLowerCase();
   // a status filter that points at a label that no longer exists is ignored, not allowed to hide everything
   const known = new Set((statusCol?.settings.labels ?? []).map((l) => l.id));
   const statusIds = v.statusIds.filter((id) => known.has(id));
-  let out = items.filter((i) => {
+  const filtering = !!q || statusIds.length > 0 || v.personIds.length > 0;
+  const matches = (i: Item): boolean => {
     if (q && !i.name.toLowerCase().includes(q)) return false;
     if (statusIds.length && statusCol) {
       const val = s.cells[`${i.id}:${statusCol.id}`];
@@ -33,27 +35,43 @@ export function applyView(items: Item[], s: State, cols: Column[], v: ViewSettin
       if (!v.personIds.some((p) => ids.includes(p))) return false;
     }
     return true;
-  });
-  out = [...out].sort((a, b) => a.position - b.position);
+  };
   const sc = cols.find((c) => c.id === v.sortColId);
-  if (sc) {
-    const key = (i: Item) => {
-      const x = s.cells[`${i.id}:${sc.id}`];
-      if (sc.type === 'status') return sc.settings.labels?.findIndex((l) => l.id === x) ?? -1;
-      if (Array.isArray(x)) return sc.type === 'timeline' ? x[0] ?? '' : s.users.find((u) => u.id === x[0])?.name ?? '';
-      return x ?? '';
-    };
-    const dir = v.sortDir === 'asc' ? 1 : -1;
-    out.sort((a, b) => {
-      const ka = key(a), kb = key(b);
-      const ea = ka === '' || ka === -1 || ka === null, eb = kb === '' || kb === -1 || kb === null;
-      if (ea && eb) return 0;
-      if (ea) return 1; // empty values sink to the bottom whichever way you sort
-      if (eb) return -1;
-      return (ka < kb ? -1 : ka > kb ? 1 : 0) * dir;
-    });
-  }
-  return out;
+  const key = (i: Item) => {
+    if (!sc) return '';
+    const x = s.cells[`${i.id}:${sc.id}`];
+    if (sc.type === 'status') return sc.settings.labels?.findIndex((l) => l.id === x) ?? -1;
+    if (Array.isArray(x)) return sc.type === 'timeline' ? x[0] ?? '' : s.users.find((u) => u.id === x[0])?.name ?? '';
+    return x ?? '';
+  };
+  const dir = v.sortDir === 'asc' ? 1 : -1;
+  const cmp = (a: Item, b: Item): number => {
+    if (!sc) return a.position - b.position;
+    const ka = key(a), kb = key(b);
+    const ea = ka === '' || ka === -1 || ka === null, eb = kb === '' || kb === -1 || kb === null;
+    if (ea && eb) return 0;
+    if (ea) return 1;                       // empty values sink to the bottom whichever way you sort
+    if (eb) return -1;
+    return (ka < kb ? -1 : ka > kb ? 1 : 0) * dir;
+  };
+  return { matches, cmp, filtering };
+}
+
+/** Top-level items that pass the filters (a parent also passes when one of its subitems does), in the chosen order. */
+export function applyView(items: Item[], s: State, cols: Column[], v: ViewSettings): Item[] {
+  const { matches, cmp } = buildView(s, cols, v);
+  const kids = new Map<string, Item[]>();
+  for (const i of s.items) if (i.parentId) kids.set(i.parentId, [...(kids.get(i.parentId) ?? []), i]);
+  const out = items.filter((i) => !i.parentId && (matches(i) || (kids.get(i.id) ?? []).some(matches)));
+  return [...out].sort((a, b) => (v.sortColId ? cmp(a, b) : a.position - b.position));
+}
+
+/** The subitems to show under a parent: all of them, unless a filter is on and the parent itself does not match. */
+export function childrenFor(parent: Item, s: State, cols: Column[], v: ViewSettings): Item[] {
+  const { matches, cmp, filtering } = buildView(s, cols, v);
+  const kids = s.items.filter((i) => i.parentId === parent.id);
+  const shown = filtering && !matches(parent) ? kids.filter(matches) : kids;
+  return [...shown].sort(cmp);
 }
 
 // ---- group by a column ----
@@ -66,7 +84,8 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
  * People: an item with two owners shows under both. Date: Past, Today, Next 7 days, Later, No date.
  * Empty groups are left out. Returns null when there is nothing valid to group by.
  */
-export function groupItems(items: Item[], s: State, cols: Column[], groupBy: string | null, now = new Date()): VGroup[] | null {
+export function groupItems(all: Item[], s: State, cols: Column[], groupBy: string | null, now = new Date()): VGroup[] | null {
+  const items = all.filter((i) => !i.parentId);                       // subitems are shown under their parent, not grouped on their own
   const col = cols.find((c) => c.id === groupBy && (c.type === 'status' || c.type === 'people' || c.type === 'date'));
   if (!col) return null;
   const val = (i: Item) => s.cells[`${i.id}:${col.id}`];

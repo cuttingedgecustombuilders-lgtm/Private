@@ -1,6 +1,7 @@
 'use client';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { BoardTable } from '@/components/BoardTable';
 import { FilterBar } from '@/components/FilterBar';
 import { AutomationsPanel } from '@/components/AutomationsPanel';
@@ -44,7 +45,8 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   const labelIds = s.columns.filter((c) => c.boardId === id && c.type === 'status').flatMap((c) => (c.settings.labels ?? []).map((l) => l.id)).join(',');
   useEffect(() => { const known = new Set(labelIds.split(',')); setView((v) => (v.statusIds.every((x) => known.has(x)) ? v : { ...v, statusIds: v.statusIds.filter((x) => known.has(x)) })); }, [labelIds]);
   const [dialog, setDialog] = useState<null | 'share' | 'automations' | 'form'>(null);
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get('item'); if (q) setOpenId(q); }, [id]);
+  const itemParam = useSearchParams().get('item');
+  useEffect(() => { if (itemParam) setOpenId(itemParam); }, [id, itemParam]);
   if (!board) {
     return (
       <div className="page"><div className="empty card">
@@ -103,7 +105,7 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
       {dialog === 'form' && <FormPanel boardId={board.id} s={s} onClose={() => setDialog(null)} />}
       {dialog === 'share' && <SharePanel s={s} onClose={() => setDialog(null)} />}
       {dialog === 'automations' && <AutomationsPanel boardId={board.id} s={s} onClose={() => setDialog(null)} />}
-      {openId && <ItemPanel itemId={openId} s={s} onClose={() => setOpenId(null)} />}
+      {openId && <ItemPanel itemId={openId} s={s} onClose={() => setOpenId(null)} onOpen={setOpenId} />}
     </>
   );
 }

@@ -17,7 +17,7 @@ export function WorkspaceSwitcher({ s }: { s: State }) {
   const [err, setErr] = useState('');
   const close = () => { setDialog(null); setErr(''); setName(''); setTyped(''); };
   const boards = s.boards.filter((b) => b.workspaceId === current?.id);
-  const items = s.items.filter((i) => boards.some((b) => b.id === i.boardId)).length;
+  const items = s.items.filter((i) => !i.parentId && boards.some((b) => b.id === i.boardId)).length;
   void canEdit;
 
   const submit = async (e: React.FormEvent) => {

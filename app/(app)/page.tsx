@@ -14,7 +14,7 @@ export default function Home() {
       ) : (
         <div className="grid">
           {s.boards.filter((b) => b.workspaceId === s.currentWorkspaceId).map((b) => {
-            const n = s.items.filter((i) => i.boardId === b.id).length;
+            const n = s.items.filter((i) => i.boardId === b.id && !i.parentId).length;
             return (
               <Link key={b.id} href={`/boards/${b.id}`} className={`bcard tone-${b.tone}`}>
                 <span className="dot" /><b>{b.name}</b>

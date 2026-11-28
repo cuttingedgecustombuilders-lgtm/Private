@@ -73,7 +73,7 @@ test.describe('F19 export a board to CSV', () => {
     await page.goto('/boards/b1');
     await page.getByLabel('Search items on this board').fill('legal');
     const f = await exportCsv(page);
-    expect(parseCsv(f.text).filter((r) => r.length > 1).length).toBe(1 + 8);          // header + all 8 items
+    expect(parseCsv(f.text).filter((r) => r.length > 1).length).toBe(1 + 8 + 3);      // header + 8 items + their 3 subitems
   });
 
   test('F19-E5 columns follow the board order after a reorder, and deleted columns are gone', async ({ page }) => {

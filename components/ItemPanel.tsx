@@ -23,10 +23,11 @@ function Body({ text, users }: { text: string; users: User[] }) {
   return <>{text.split(re).map((part, i) => (re.test(part) && part.startsWith('@') ? <strong key={i} className="mention">{part}</strong> : <span key={i}>{part}</span>))}</>;
 }
 
-export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; onClose: () => void }) {
+export function ItemPanel({ itemId, s, onClose, onOpen }: { itemId: string; s: State; onClose: () => void; onOpen?: (id: string) => void }) {
   const item = s.items.find((i) => i.id === itemId);
   const [tab, setTab] = useState<'updates' | 'activity'>('updates');
   const [draft, setDraft] = useState('');
+  const [subDraft, setSubDraft] = useState('');
   const ro = !canEdit(s);
   const closeRef = useRef<HTMLButtonElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -44,6 +45,8 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
   const cols = s.columns.filter((c) => c.boardId === item.boardId).sort((a, b) => a.position - b.position);
   const updates = s.updates.filter((u) => u.itemId === itemId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const activity = s.activity.filter((a) => a.itemId === itemId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const parent = item.parentId ? s.items.find((i) => i.id === item.parentId) : undefined;
+  const kids = s.items.filter((k) => k.parentId === item.id).sort((a, b) => a.position - b.position);
   const who = (id: string) => s.users.find((u) => u.id === id);
   const post = async () => { if (!draft.trim()) return; await store.addUpdate(itemId, draft.trim()); setDraft(''); };
 
@@ -57,6 +60,7 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
           </div>
           <button ref={closeRef} className="btn ghost sm" onClick={onClose} aria-label="Close panel"><Icon name="plus" /><span className="sr-only">Close</span></button>
         </header>
+        {parent && onOpen && <p className="partof">Part of <button className="linkbtn" onClick={() => onOpen(parent.id)}>{parent.name}</button></p>}
         <dl className="fields">
           {cols.map((c) => (
             <div key={c.id} className="frow">
@@ -65,6 +69,22 @@ export function ItemPanel({ itemId, s, onClose }: { itemId: string; s: State; on
             </div>
           ))}
         </dl>
+        {!parent && (kids.length > 0 || !ro) && (
+          <section className="subsec" aria-label="Subitems">
+            <h3>Subitems <span className="ct2">{kids.length}</span></h3>
+            <ul className="sublist">
+              {kids.map((k) => (
+                <li key={k.id}>{onOpen ? <button className="linkbtn" onClick={() => onOpen(k.id)}>{k.name}</button> : k.name}</li>
+              ))}
+            </ul>
+            {!ro && (
+              <form onSubmit={async (e) => { e.preventDefault(); if (!subDraft.trim()) return; await store.createSubitem(item.id, subDraft.trim()); setSubDraft(''); }} className="row">
+                <label className="sr-only" htmlFor="panelsub">New subitem name</label>
+                <input id="panelsub" className="inp" placeholder="+ Add subitem" value={subDraft} onChange={(e) => setSubDraft(e.target.value)} />
+              </form>
+            )}
+          </section>
+        )}
         <div className="tabs" role="tablist" aria-label="Item details" style={{ padding: '0 var(--space-6)' }}>
           <button className="tab" role="tab" aria-selected={tab === 'updates'} onClick={() => setTab('updates')}>Updates <span className="ct2">{updates.length}</span></button>
           <button className="tab" role="tab" aria-selected={tab === 'activity'} onClick={() => setTab('activity')}>Activity</button>

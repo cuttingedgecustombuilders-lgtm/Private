@@ -359,3 +359,64 @@ test('workspaces: deleting needs an admin, refuses the last one, and takes its b
   await svc(`delete from workspaces where account_id = $1 and id <> $2`, [ids.a3, ids.w3]);
   await assert.rejects(() => as(U.F, `select public.delete_workspace($1)`, [ids.w3]), /last_workspace/);
 });
+
+// ------------------------------------------------------------------ subitems
+test('subitems: one level, same board, always in the parent group; the parent takes them along and deletes them', async () => {
+  const parent = (await svc(`insert into items (board_id, group_id, name) values ($1, $2, 'Parent') returning id`, [ids.b1, ids.g1])).rows[0].id;
+  const other = (await svc(`insert into groups (board_id, title) values ($1, 'Other group') returning id`, [ids.b1])).rows[0].id;
+  // a member makes a subitem and lies about the group: it still lands in the parent's group
+  const kid = (await as(U.B, `insert into items (board_id, group_id, name, parent_item_id) values ($1, $2, 'Child', $3) returning id`, [ids.b1, other, parent])).rows[0].id;
+  assert.equal((await svc(`select group_id from items where id = $1`, [kid])).rows[0].group_id, ids.g1);
+  // no grandchildren, no self-parent, no cross-board parent, a parent cannot become a child
+  await assert.rejects(() => as(U.B, `insert into items (board_id, group_id, name, parent_item_id) values ($1, $2, 'Grandchild', $3)`, [ids.b1, ids.g1, kid]), /cannot have subitems/);
+  await assert.rejects(() => svc(`update items set parent_item_id = id where id = $1`, [kid]), /own parent/);
+  await assert.rejects(() => as(U.B, `insert into items (board_id, group_id, name, parent_item_id) values ($1, $2, 'Wrong board', $3)`, [ids.b1, ids.g1, ids.i2]), /same board|row-level security|not found/);
+  await assert.rejects(() => svc(`update items set parent_item_id = $2 where id = $1`, [parent, kid]), /cannot have subitems|cannot become a subitem/);
+  // viewers cannot make subitems
+  await assert.rejects(() => as(U.C, `insert into items (board_id, group_id, name, parent_item_id) values ($1, $2, 'viewer child', $3)`, [ids.b1, ids.g1, parent]), /row-level security/);
+  // moving the parent moves the child; deleting the parent deletes the child
+  await as(U.B, `update items set group_id = $1 where id = $2`, [other, parent]);
+  assert.equal((await svc(`select group_id from items where id = $1`, [kid])).rows[0].group_id, other);
+  await as(U.B, `delete from items where id = $1`, [parent]);
+  assert.equal((await svc(`select count(*)::int n from items where id = $1`, [kid])).rows[0].n, 0);
+});
+
+// ------------------------------------------------------------------ search
+const sa = (user, q, ...rest) => as(user, `select * from public.search_all($1${rest.length ? ', $2, $3' : ''})`, [q, ...rest]).then((r) => r.rows);
+test('search: finds boards and items the person may read, and nothing from other companies', async () => {
+  // a second company with its own data (the original second company was deleted by an earlier test)
+  const Y = u(8);
+  await svc(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'y@test.example', '{"name":"User Y"}')`, [Y]);
+  const acc2 = (await svc(`insert into accounts (name, plan) values ('Zoo Co', 'basic') returning id`)).rows[0].id;
+  await svc(`insert into memberships (account_id, user_id, role) values ($1, $2, 'admin')`, [acc2, Y]);
+  const ws2 = (await svc(`insert into workspaces (account_id, name) values ($1, 'Zoo') returning id`, [acc2])).rows[0].id;
+  const bz = (await svc(`insert into boards (account_id, workspace_id, name) values ($1, $2, 'Zoo board') returning id`, [acc2, ws2])).rows[0].id;
+  const gz = (await svc(`insert into groups (board_id, title) values ($1, 'G') returning id`, [bz])).rows[0].id;
+  await svc(`insert into items (board_id, group_id, name) values ($1, $2, 'Zebra crossing study'), ($3, $4, 'Zebra herd count')`, [ids.b1, ids.g1, bz, gz]);
+  const mine = await sa(U.B, 'zebra');
+  assert.deepEqual(mine.map((r) => r.title), ['Zebra crossing study']);
+  assert.deepEqual((await sa(Y, 'zebra')).map((r) => r.title), ['Zebra herd count'], 'another company only finds its own');
+  assert.equal((await sa(U.C, 'zebra')).length, 1, 'a viewer can search');
+  assert.equal((await sa(U.G, 'zebra')).length, 1, 'a guest finds only what they can read');
+  assert.equal((await sa(U.C, 'private')).filter((r) => r.kind === 'board').length, 0, 'a private board stays hidden from a viewer');
+  assert.equal((await sa(U.B, 'private')).filter((r) => r.kind === 'board').length, 1, 'but an admin finds it');
+});
+test('search: ignores case and accents, needs every word, treats % and _ as ordinary characters, caps results', async () => {
+  await svc(`insert into items (board_id, group_id, name) values ($1, $2, 'Café menu redesign'), ($1, $2, '100% done_ok'), ($1, $2, 'Something else')`, [ids.b1, ids.g1]);
+  assert.deepEqual((await sa(U.B, 'CAFE')).map((r) => r.title), ['Café menu redesign']);
+  assert.deepEqual((await sa(U.B, 'menu café')).map((r) => r.title), ['Café menu redesign']);
+  assert.equal((await sa(U.B, 'café zebra')).length, 0);
+  assert.deepEqual((await sa(U.B, '100%')).map((r) => r.title), ['100% done_ok']);
+  assert.equal((await sa(U.B, '%')).filter((r) => r.title === 'Something else').length, 0, 'a lone % is not a wildcard');
+  assert.equal((await sa(U.B, 'done_')).length, 1);
+  assert.equal((await sa(U.B, 'd_ne')).length, 0, '_ is not a wildcard');
+  assert.equal((await sa(U.B, '')).length, 0); assert.equal((await sa(U.B, '   ')).length, 0);
+  for (let i = 0; i < 30; i++) await svc(`insert into items (board_id, group_id, name) values ($1, $2, $3)`, [ids.b1, ids.g1, `bulk ${i}`]);
+  assert.equal((await sa(U.B, 'bulk')).length, 20, 'default cap');
+  assert.equal((await sa(U.B, 'bulk', 6, 5)).length, 5, 'asked-for cap');
+});
+test('search: subitems are found and labelled as subitems', async () => {
+  const p = (await svc(`insert into items (board_id, group_id, name) values ($1, $2, 'Quokka parent') returning id`, [ids.b1, ids.g1])).rows[0].id;
+  await svc(`insert into items (board_id, group_id, name, parent_item_id) values ($1, $2, 'Quokka child', $3)`, [ids.b1, ids.g1, p]);
+  assert.deepEqual((await sa(U.B, 'quokka')).map((r) => r.kind).sort(), ['item', 'subitem']);
+});

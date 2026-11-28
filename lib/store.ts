@@ -111,8 +111,8 @@ export async function createItem(boardId: string, groupId: string, name: string)
 }
 // Unguarded: also used for public form answers, which come from people who are not signed in.
 async function insertItem(boardId: string, groupId: string, name: string): Promise<Item> {
-  const pos = Math.max(0, ...state.items.filter((i) => i.groupId === groupId).map((i) => i.position)) + 1;
-  const item: Item = { id: uid('i'), boardId, groupId, name, position: pos, createdAt: new Date().toISOString() };
+  const pos = Math.max(0, ...state.items.filter((i) => i.groupId === groupId && !i.parentId).map((i) => i.position)) + 1;
+  const item: Item = { id: uid('i'), boardId, groupId, parentId: null, name, position: pos, createdAt: new Date().toISOString() };
   state = { ...state, items: [...state.items, item] };
   fire(boardId, item.id, { type: 'item_created' }, 0);
   emit(); await wait(); return item;
@@ -123,11 +123,12 @@ export async function moveItem(itemId: string, groupId: string, beforeId: string
   const item = state.items.find((i) => i.id === itemId);
   const group = state.groups.find((g) => g.id === groupId);
   if (!item || !group || group.boardId !== item.boardId || itemId === beforeId) return;
-  const upd = reorder(state.items.filter((i) => i.groupId === groupId), itemId, beforeId);
+  if (item.parentId) return;                                      // subitems move with moveSubitem
+  const upd = reorder(state.items.filter((i) => i.groupId === groupId && !i.parentId), itemId, beforeId);
   const changed = item.groupId !== groupId;
   if (!upd.size && !changed) return;
   state = { ...state,
-    items: state.items.map((i) => (i.id === itemId ? { ...i, groupId, position: upd.get(i.id) ?? i.position } : upd.has(i.id) ? { ...i, position: upd.get(i.id)! } : i)),
+    items: state.items.map((i) => (i.id === itemId ? { ...i, groupId, position: upd.get(i.id) ?? i.position } : i.parentId === itemId ? { ...i, groupId } : upd.has(i.id) ? { ...i, position: upd.get(i.id)! } : i)),
     activity: changed ? [...state.activity, log(itemId, `moved this item to "${group.title}"`)] : state.activity };
   emit(); await wait();
 }
@@ -155,7 +156,31 @@ export async function renameItem(id: string, name: string) {
 }
 export async function archiveItem(id: string) {
   if (!editable()) return;
-  state = { ...state, items: state.items.filter((i) => i.id !== id) }; emit(); await wait();
+  const gone = new Set([id, ...state.items.filter((i) => i.parentId === id).map((i) => i.id)]);   // a parent takes its subitems with it
+  const cells = Object.fromEntries(Object.entries(state.cells).filter(([k]) => !gone.has(k.split(':')[0])));
+  state = { ...state, items: state.items.filter((i) => !gone.has(i.id)), cells,
+    updates: state.updates.filter((u) => !gone.has(u.itemId)), activity: state.activity.filter((a) => !gone.has(a.itemId)) };
+  emit(); await wait();
+}
+// ---- subitems: one level, the board's own columns, always in the parent's group ----
+export async function createSubitem(parentId: string, name: string): Promise<Item | null> {
+  if (!editable()) throw new Error('You have view-only access.');
+  const parent = state.items.find((i) => i.id === parentId);
+  const n = name.trim();
+  if (!parent || parent.parentId || !n) return null;                 // subitems cannot have subitems
+  const pos = Math.max(0, ...state.items.filter((i) => i.parentId === parentId).map((i) => i.position)) + 1;
+  const item: Item = { id: uid('i'), boardId: parent.boardId, groupId: parent.groupId, parentId, name: n, position: pos, createdAt: new Date().toISOString() };
+  state = { ...state, items: [...state.items, item], activity: [...state.activity, log(parentId, `added the subitem "${n}"`)] };
+  emit(); await wait(); return item;
+}
+export async function moveSubitem(itemId: string, beforeId: string | null) {
+  if (!editable()) return;
+  const it = state.items.find((i) => i.id === itemId);
+  if (!it?.parentId || itemId === beforeId) return;
+  const upd = reorder(state.items.filter((i) => i.parentId === it.parentId), itemId, beforeId);
+  if (!upd.size) return;
+  state = { ...state, items: state.items.map((i) => (upd.has(i.id) ? { ...i, position: upd.get(i.id)! } : i)) };
+  emit(); await wait();
 }
 export async function createColumn(boardId: string, type: ColumnType, title: string): Promise<Column> {
   if (!editable()) throw new Error('You have view-only access.');

@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { Sidebar } from './Sidebar';
+import { SearchPalette } from './SearchPalette';
 
 // On wide screens the sidebar sits beside the page. On a phone it becomes a drawer opened from a bar at the top.
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -27,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar open={open} />
       {open && <div className="sidescrim" onClick={() => setOpen(false)} aria-hidden="true" />}
       <div className="main">{children}</div>
+      <SearchPalette />
     </div>
   );
 }

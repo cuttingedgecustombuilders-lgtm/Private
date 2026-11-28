@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from './Icon';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { OPEN_SEARCH } from './SearchPalette';
 import { useStore, createBoard, switchUser } from '@/lib/store';
 
 export function Sidebar({ open = false }: { open?: boolean }) {
@@ -18,7 +19,7 @@ export function Sidebar({ open = false }: { open?: boolean }) {
   return (
     <aside id="sidebar" className={`side${open ? ' open' : ''}`} aria-label="Workspace">
       <Link href="/" className="brand"><span className="mark"><i /></span>Weekly Horse</Link>
-      <button className="searchbtn" disabled title="Search arrives with the command palette"><Icon name="search" /> Search <kbd>⌘K</kbd></button>
+      <button className="searchbtn" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-haspopup="dialog"><Icon name="search" /> Search <kbd>⌘K</kbd></button>
       <nav aria-label="Main">
         <Link href="/" className="nav" aria-current={cur('/')}><Icon name="home" /> Home</Link>
         <Link href="/inbox" className="nav" aria-current={cur('/inbox')}><Icon name="bell" /> Inbox{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}</Link>

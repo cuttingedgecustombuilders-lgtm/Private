@@ -8,7 +8,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 function compute(s: State, boardId: string) {
   const boards = boardId === 'all' ? s.boards : s.boards.filter((b) => b.id === boardId);
   const ids = new Set(boards.map((b) => b.id));
-  const items = s.items.filter((i) => ids.has(i.boardId));
+  const items = s.items.filter((i) => ids.has(i.boardId) && !i.parentId);
   const byStatus = new Map<string, { name: string; tone: Tone; n: number }>();
   const byPerson = new Map<string, number>();
   let done = 0, overdue = 0, unassigned = 0, withStatus = 0;

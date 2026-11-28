@@ -98,3 +98,12 @@ Other protections in place: emails escape all names (tested); the sign-in redire
 ## Cancelling
 
 Cancelling is one click: the billing screen links to the Stripe Customer Portal, and a cancelled or unpaid subscription drops the account to the Free limits automatically (tested). Existing boards stay readable; new ones are blocked until under the limit.
+
+## Subitems and search (migrations 20261128000400, 20261128000500)
+
+| Store function | SQL |
+| --- | --- |
+| `createSubitem(parentId, name)` | insert into `items` with `parent_item_id`; trigger `enforce_subitem` allows one level, same board, copies the parent's group, rejects self-parent |
+| `moveItem` (parent) | update `group_id`; trigger `sync_subitem_group` moves children |
+| `archiveItem` (parent) | foreign key cascade removes subitems, cells, updates, activity |
+| `search()` in `lib/search.ts` | `select * from search_all(q, max_boards, max_items)`: security invoker, so row level security hides boards the person cannot read; accent-blind via `immutable_unaccent`, trigram indexes |

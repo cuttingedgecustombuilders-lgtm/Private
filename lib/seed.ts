@@ -37,6 +37,14 @@ export function seed(): State {
   add('i5', 'g1', 5, 'Holiday email sequence', null, [], null, null);
   add('i6', 'g2', 1, 'Plan January roadmap offsite', 'l-plan', ['u1', 'u2'], '2026-12-15', 5200, '', ['2026-12-07', '2026-12-15']);
   add('i7', 'g2', 2, 'Customer interview round three', 'l-plan', ['u3'], '2026-12-10', null, '', ['2026-12-01', '2026-12-10']);
+  // subitems of "Record onboarding walkthrough": same columns, always in the parent's group
+  const subitem = (id: string, pos: number, name: string, status: string | null) => {
+    items.push({ id, boardId: b, groupId: 'g1', parentId: 'i2', name, position: pos, createdAt: '2026-11-02T09:00:00Z' });
+    cells[`${id}:c-status`] = status; cells[`${id}:c-owner`] = []; cells[`${id}:c-due`] = null; cells[`${id}:c-budget`] = null; cells[`${id}:c-notes`] = ''; cells[`${id}:c-time`] = null;
+  };
+  subitem('i2a', 1, 'Write the script', 'l-done');
+  subitem('i2b', 2, 'Record the screen share', 'l-work');
+  subitem('i2c', 3, 'Edit and upload', null);
   add('i8', 'g3', 1, 'Ship board templates', 'l-done', ['u2'], '2026-10-30', 900);
 
   return {

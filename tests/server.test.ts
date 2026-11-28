@@ -243,7 +243,7 @@ test('group by status: label order, empty groups left out, unset items last', ()
   const items = s.items.filter((i) => i.boardId === 'b1');
   const g = groupItems(items, s, cols, 'c-status')!;
   assert.deepEqual(g.map((x) => [x.title, x.items.length]), [['Done', 2], ['In progress', 1], ['Blocked', 1], ['In review', 1], ['Planned', 2], ['No status', 1]]);
-  assert.equal(g.reduce((n, x) => n + x.items.length, 0), items.length, 'every item appears exactly once');
+  assert.equal(g.reduce((n, x) => n + x.items.length, 0), items.filter((i) => !i.parentId).length, 'every top-level item appears exactly once');
 });
 test('group by people: an item with two owners shows under both; unassigned last', () => {
   const s: State = seed();
@@ -310,4 +310,51 @@ test('csv: file names are safe and dated', () => {
   assert.equal(csvFileName('../../etc/passwd'), `etc-passwd-${new Date().toISOString().slice(0, 10)}.csv`);
   assert.equal(csvFileName('???').startsWith('board-'), true);
   assert.ok(csvFileName('Café ☕ plan').startsWith('Café-plan-'));
+});
+
+// ------------------------------------------------------------------ search
+import { search, segments, norm } from '../lib/search';
+test('search: finds items across boards, ranks starts of names first, ignores case and accents', () => {
+  const s = seed();
+  s.items.push({ id: 'ix', boardId: 'b2', groupId: 'g1', name: 'Café menu redesign', position: 1, createdAt: '' });
+  assert.deepEqual(search(s, 'legal').items.map((h) => h.title), ['Legal review of terms']);
+  assert.deepEqual(search(s, 'CAFE').items.map((h) => h.title), ['Café menu redesign']);
+  assert.equal(norm('Crème Brûlée'), 'creme brulee');
+  assert.deepEqual(search(s, 'review').items.map((h) => h.title), ['Legal review of terms']);
+});
+test('search: every word must match, in any order', () => {
+  const s = seed();
+  assert.deepEqual(search(s, 'terms legal').items.map((h) => h.title), ['Legal review of terms']);
+  assert.deepEqual(search(s, 'legal zebra').items, []);
+});
+test('search: ranking puts names that start with the text before names that merely contain it', () => {
+  const s = seed();
+  s.items.push({ id: 'a1', boardId: 'b1', groupId: 'g1', name: 'Plan the launch', position: 9, createdAt: '' }, { id: 'a2', boardId: 'b1', groupId: 'g1', name: 'Replan everything', position: 9, createdAt: '' });
+  const r = search(s, 'plan').items.map((h) => h.title);
+  assert.ok(r.indexOf('Plan the launch') < r.indexOf('Replan everything'));
+  assert.ok(r.indexOf('Plan January roadmap offsite') < r.indexOf('Replan everything'));
+});
+test('search: matches text columns and says where, and boards by name or description', () => {
+  const s = seed();
+  const r = search(s, 'logos');                                      // "Waiting on logos" is in the Notes column of one item
+  assert.equal(r.items[0].title, 'Press kit and partner assets with a very long name that has to truncate gracefully instead of breaking the row');
+  assert.equal(r.items[0].matchedIn, 'Notes');
+  assert.deepEqual(search(s, 'holiday freeze').boards.map((h) => h.title), ['Q4 launch plan']);   // from the description
+  assert.deepEqual(search(s, 'brand').boards.map((h) => h.title), ['Brand refresh']);
+});
+test('search: subitems show their parent, empty and blank queries return nothing, limits hold', () => {
+  const s = seed();
+  s.items.push({ id: 'sub1', boardId: 'b1', groupId: 'g1', parentId: 'i2', name: 'Write the script', position: 1, createdAt: '' });
+  const h = search(s, 'script').items[0];
+  assert.equal(h.kind, 'subitem'); assert.ok(h.context.startsWith('Subitem of Record onboarding walkthrough'));
+  assert.deepEqual(search(s, ''), { boards: [], items: [] }); assert.deepEqual(search(s, '   '), { boards: [], items: [] });
+  for (let i = 0; i < 40; i++) s.items.push({ id: `m${i}`, boardId: 'b1', groupId: 'g1', name: `match ${i}`, position: i, createdAt: '' });
+  assert.equal(search(s, 'match').items.length, 20);
+});
+test('search: highlighting never builds markup and survives odd text', () => {
+  assert.deepEqual(segments('Legal review', 'legal'), [{ text: 'Legal', hit: true }, { text: ' review', hit: false }]);
+  assert.deepEqual(segments('a <b>x</b>', 'b').filter((x) => x.hit).map((x) => x.text), ['b', 'b']);
+  assert.equal(segments('<img src=x onerror=1>', 'img').map((x) => x.text).join(''), '<img src=x onerror=1>');
+  assert.deepEqual(segments('Café', 'cafe'), [{ text: 'Café', hit: true }], 'accent folding keeps the same length');
+  assert.deepEqual(segments('anything', ''), [{ text: 'anything', hit: false }]);
 });

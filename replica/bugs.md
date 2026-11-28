@@ -152,3 +152,14 @@ Both were caught by the existing tests the moment the new handle went in, before
 - Screen: every dialog
 - Actual: the dialog re-ran its focus handling on every keystroke, briefly handing focus back to the button that opened it before taking it again.
 - Status: fixed. Focus is set once when the dialog opens and returned when it closes.
+
+### BUG-019: Adding the Board menu broke the board header on phones (pushed red, then fixed)
+- Severity: S3
+- Screen: board header at 390px
+- Actual: the always-visible Board menu button made the header overflow and added a second status region; 7 browser tests failed in the commit that introduced it.
+- Status: fixed. Button labels hide at 600px and below, tests scope their locators. Lesson: run the whole suite before pushing, not just the new tests.
+
+### BUG-020: A stale server hid the new build from the test run
+- Severity: S4 (test tooling)
+- Actual: `reuseExistingServer` let Playwright test an old build still running on port 3100, so a full run took 25 minutes and mostly timed out.
+- Status: worked around by stopping the old server before each full run.
