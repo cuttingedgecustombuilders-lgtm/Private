@@ -8,9 +8,10 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:server": "node --import tsx --test tests/server.test.ts",
+    "test:office": "node --conditions react-server --import tsx --test tests/office.test.ts",
     "test:db": "node --test supabase/tests/rls.test.mjs",
     "test:e2e": "playwright test",
-    "test": "npm run test:server && npm run test:db"
+    "test": "npm run test:server && npm run test:office && npm run test:db"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
