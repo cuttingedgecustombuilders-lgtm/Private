@@ -61,7 +61,7 @@ export { FREE_BOARD_LIMIT, PLAN_INFO } from './plans';
 type BoardResult = { ok: true; board: Board } | { ok: false; error: string };
 function limitError(): string | null {
   const lim = PLAN_INFO[state.plan].boards;
-  return lim !== null && state.boards.length >= lim ? `The ${PLAN_INFO[state.plan].name} plan allows ${lim} boards. Upgrade to add more.` : null;
+  return lim !== null && state.boards.length >= lim ? `The ${PLAN_INFO[state.plan].name} plan allows ${lim} boards. Upgrade when you need more.` : null;
 }
 export type TemplateKind = 'blank' | 'project' | 'pipeline' | 'content';
 export async function createBoard(name: string, tone: Tone = 'teal', kind: TemplateKind = 'blank'): Promise<BoardResult> {

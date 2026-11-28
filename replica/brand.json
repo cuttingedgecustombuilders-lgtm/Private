@@ -1,0 +1,25 @@
+{
+  "name": "Weekly Horse",
+  "avoid": [
+    "monday.com",
+    "mondaycom",
+    "monday_com",
+    "Monday.com Ltd"
+  ],
+  "domains": [
+    "monday.com",
+    "mondaycdn.com"
+  ],
+  "colors": [
+    "#6161ff",
+    "#fb275d",
+    "#ffcc00",
+    "#00ca72",
+    "#00c875",
+    "#fdab3d",
+    "#df2f4a",
+    "#579bfc",
+    "#a25ddc"
+  ],
+  "_note": "The colour list is from memory of monday.com's public palette and has NOT been checked against its brand page (blocked in the build session). Verify it, then re-run: python3 sweep.py . --config replica/brand.json"
+}

@@ -27,7 +27,7 @@ export function Calendar({ boardId, s, view, onOpen }: { boardId: string; s: Sta
   const undated = items.filter((i) => !s.cells[`${i.id}:${dateCol.id}`]);
 
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-  const lead = (first.getDay() + 6) % 7; // Monday first
+  const lead = (first.getDay() + 6) % 7; // weeks start on the first weekday (Mon)
   const start = new Date(first); start.setDate(1 - lead);
   const days = Array.from({ length: 42 }, (_, n) => { const d = new Date(start); d.setDate(start.getDate() + n); return d; });
   const weeks = days.slice(35).every((d) => d.getMonth() !== cursor.getMonth()) ? 5 : 6;

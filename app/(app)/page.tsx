@@ -8,7 +8,7 @@ export default function Home() {
   return (
     <div className="page">
       <h1>Good to see you, {me?.name.split(' ')[0]}</h1>
-      <p className="sub">Pick up where you left off.</p>
+      <p className="sub">Here is what is on your boards.</p>
       {s.boards.length === 0 ? (
         <div className="empty card"><h2>No boards yet</h2><p>Use the plus next to your workspace name to make your first one.</p></div>
       ) : (

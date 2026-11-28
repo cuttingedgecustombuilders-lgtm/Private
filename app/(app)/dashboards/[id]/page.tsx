@@ -85,7 +85,7 @@ export default function Dashboard() {
       </div>
 
       {d.total === 0 ? (
-        <div className="empty card" style={{ marginTop: 'var(--space-7)' }}><h2>No items to report on</h2><p>Add items to a board and the numbers will appear here.</p></div>
+        <div className="empty card" style={{ marginTop: 'var(--space-7)' }}><h2>No items to report on</h2><p>Add a few items to a board and the numbers show up here.</p></div>
       ) : (
         <>
           <div className="tiles">

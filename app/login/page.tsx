@@ -33,8 +33,8 @@ export default function Login() {
     <main className="authwrap">
       <div className="authcard card">
         <div className="brand" style={{ padding: 0, marginBottom: 'var(--space-6)' }}><span className="mark"><i /></span>Weekly Horse</div>
-        <h1 style={{ margin: 0, fontSize: 'var(--text-xl-size)', lineHeight: 'var(--text-xl-line)', letterSpacing: '-.02em' }}>{mode === 'in' ? 'Welcome back' : mode === 'up' ? 'Create your account' : 'Reset your password'}</h1>
-        <p className="sub">{mode === 'in' ? 'Sign in to pick up where you left off.' : mode === 'up' ? 'Start with a free workspace. No card needed.' : 'Enter your email and we will send a link.'}</p>
+        <h1 style={{ margin: 0, fontSize: 'var(--text-xl-size)', lineHeight: 'var(--text-xl-line)', letterSpacing: '-.02em' }}>{mode === 'in' ? 'Sign in' : mode === 'up' ? 'Start your workspace' : 'Reset your password'}</h1>
+        <p className="sub">{mode === 'in' ? 'Pick up where you left off.' : mode === 'up' ? 'Free to begin. No card needed.' : 'Enter your email and we\u2019ll send a link.'}</p>
         <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 'var(--space-5)', marginTop: 'var(--space-6)' }}>
           {mode === 'up' && (
             <div className="field"><label htmlFor="n">Your name</label>

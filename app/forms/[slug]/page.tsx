@@ -26,7 +26,7 @@ export default function PublicForm({ params }: { params: Promise<{ slug: string 
     return (
       <main className="authwrap"><div className="authcard card" role="status">
         <h1 className="ob">Thank you</h1>
-        <p className="sub">Your answers are in. The team will take it from here.</p>
+        <p className="sub">Got it. The team has your answers and will pick it up from here.</p>
         <button className="btn" onClick={() => { setAnswers({}); setDone(false); }}>Send another</button>
       </div></main>
     );

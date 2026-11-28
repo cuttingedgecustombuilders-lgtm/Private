@@ -1,6 +1,6 @@
 # Components: Weekly Horse design system
 
-Original system. Nothing here is taken from monday.com: no logo, icons, illustrations, copy, fonts or brand colour. Icons: Lucide (ISC). Fonts: Geist and Geist Mono (SIL OFL), with Inter and system fallbacks. Accent is a placeholder role for replica-brand to replace.
+Original system. Nothing here is taken from monday.com: no logo, icons, illustrations, copy, fonts or brand colour. Icons: Lucide (ISC). Fonts: Geist and Geist Mono (SIL OFL), with Inter and system fallbacks. The deep-teal accent is the Weekly Horse brand colour (see replica/brand.md).
 
 ## Principles (the part that makes it better, not just different)
 
@@ -85,7 +85,7 @@ Banner            info / warning / danger soft backgrounds with matching text pa
 ## Assets we make ourselves
 
 - Illustrations: simple geometric line art in ink with one accent stroke. Commission or draw; none traced.
-- Logo: wordmark placeholder until replica-brand.
+- Logo: a temporary mark (dark square, teal dot) stands in until the logo in replica/brand.md is made. It must be replaced before launch.
 - Icons: Lucide only.
 
 ## Status label set (8 roles, light and dark)

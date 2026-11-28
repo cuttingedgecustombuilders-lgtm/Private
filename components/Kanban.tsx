@@ -47,7 +47,7 @@ export function Kanban({ boardId, s, view, onOpen }: { boardId: string; s: State
             onDrop={(e) => { e.preventDefault(); const it = s.items.find((i) => i.id === (e.dataTransfer.getData('text/plain') || dragId)); setOver(null); setDragId(null); if (it) move(it, lane.id, lane.name); }}>
             <header className="lanehead"><span className="pill" style={{ pointerEvents: 'none' }}>{lane.name}</span><span className="ct2">{inLane.length}</span></header>
             <ul className="cards">
-              {inLane.length === 0 && <li className="lanehint">Drop a card here</li>}
+              {inLane.length === 0 && <li className="lanehint">Nothing in this lane. Drag a card here.</li>}
               {inLane.map((i) => {
                 const due = dateCol ? (s.cells[`${i.id}:${dateCol.id}`] as string | null) : null;
                 const people = peopleCol ? ((s.cells[`${i.id}:${peopleCol.id}`] as string[] | null) ?? []) : [];

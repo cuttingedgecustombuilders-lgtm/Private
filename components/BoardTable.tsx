@@ -117,7 +117,7 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
           <tbody>
             {items.length === 0 && (
               <tr><td colSpan={span} style={{ color: 'var(--color-text-subtle)', height: 'var(--layout-row-comfortable)' }}>
-                {filtered && all.length > 0 ? 'Nothing in this group matches your filters.' : 'No items here yet. Type below and press Enter.'}
+                {filtered && all.length > 0 ? 'Nothing in this group matches your filters.' : 'Nothing here yet. Type a name below and press Enter.'}
               </td></tr>
             )}
             {items.map((item) => (
@@ -173,8 +173,8 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
       <div className="boardwrap">
         {groups.length === 0 && (
           <div className="empty card">
-            <h2>This board is a blank page</h2>
-            <p>Add a group to start sorting work into sections.</p>
+            <h2>No groups yet</h2>
+            <p>Add a group, then drop your first item in it.</p>
           </div>
         )}
         {groups.map((g) => <GroupBlock key={g.id} group={g} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} />)}

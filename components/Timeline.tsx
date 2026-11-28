@@ -32,7 +32,7 @@ export function Timeline({ boardId, s, view, onOpen }: { boardId: string; s: Sta
   let min = dated.length ? Math.min(...dated.map((x) => parse(x.r![0]).getTime())) : today.getTime();
   let max = dated.length ? Math.max(...dated.map((x) => parse(x.r![1]).getTime())) : today.getTime() + 14 * DAY;
   min = Math.min(min, today.getTime()); max = Math.max(max, today.getTime());
-  const start = new Date(min - 3 * DAY + offset * 7 * DAY); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // back to Monday
+  const start = new Date(min - 3 * DAY + offset * 7 * DAY); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // back to the start of the week (Mon)
   const days = Math.ceil((max + 10 * DAY - start.getTime()) / DAY);
   const total = days * DAY_W;
   const x = (t: number) => ((t - start.getTime()) / DAY) * DAY_W;
