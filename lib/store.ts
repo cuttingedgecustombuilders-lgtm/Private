@@ -6,20 +6,25 @@ import { seed } from './seed';
 import { PLAN_INFO } from './plans';
 import { reorder } from './order';
 import { validateLabels } from './labels';
+import { diffState, type Patch } from './sync';
 import type { Workspace, SavedView, SavedViewSettings, StatusLabel, FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
 const KEY = 'weekly-horse:v2';
-let state: State = seed();
+// Office mode: the data lives on the office server, shared by everyone who signs in. Otherwise it stays in this browser (the demo).
+export const OFFICE = process.env.NEXT_PUBLIC_WH_MODE === 'office';
+const blank = (): State => ({ ...seed(), workspaces: [], users: [], boards: [], groups: [], columns: [], items: [], cells: {}, forms: [], savedViews: [], members: [], automations: [], notifications: [], updates: [], activity: [], currentWorkspaceId: '', currentUserId: '', plan: 'pro' });
+let state: State = OFFICE ? blank() : seed();
 const serverState = state;
 const listeners = new Set<() => void>();
 let loaded = false;
 
 function emit() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
+  if (OFFICE) queueChanges();
+  else try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
   listeners.forEach((l) => l());
 }
 function loadFromStorage() {
-  if (loaded || typeof window === 'undefined') return;
+  if (OFFICE || loaded || typeof window === 'undefined') return;
   loaded = true;
   try {
     const raw = localStorage.getItem(KEY);
@@ -30,12 +35,95 @@ function loadFromStorage() {
 // (sign in, onboarding, forms) never write a stale copy over what was saved.
 loadFromStorage();
 // Other tabs write to the same saved copy; pick their changes up so two tabs never drift apart.
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && !OFFICE) {
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY || !e.newValue) return;
     try { state = { ...seed(), ...(JSON.parse(e.newValue) as Partial<State>) } as State; listeners.forEach((l) => l()); } catch { /* ignore */ }
   });
 }
+
+// ---- office sync -------------------------------------------------------------------------------
+// Every change is sent to the server as a small patch, in order. Every 2 seconds the browser asks whether anyone else changed
+// something and, if nobody is mid-edit here, takes the server's copy. Two people editing different things never collide.
+export type OfficePhase = 'loading' | 'setup' | 'signed-out' | 'ready';
+export interface OfficeStatus { phase: OfficePhase; role: Role | null; error: string; offline: boolean }
+let status: OfficeStatus = { phase: 'loading', role: null, error: '', offline: false };
+const serverStatus = status;
+const setStatus = (p: Partial<OfficeStatus>) => { status = { ...status, ...p }; listeners.forEach((l) => l()); };
+export function useOfficeStatus(): OfficeStatus { return useSyncExternalStore(subscribe, () => status, () => serverStatus); }
+
+let lastEmitted: State = state;
+let rev = -1;
+let seq = 0;                 // counts local changes, so a server copy that arrives after one is not applied over it
+const outbox: Patch[] = [];
+let flushing = false;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+function queueChanges() {
+  const p = diffState(lastEmitted, state);
+  lastEmitted = state;
+  if (!p) return;
+  seq++; outbox.push(p); void flush();
+}
+async function flush() {
+  if (flushing) return;
+  flushing = true;
+  while (outbox.length) {
+    const patch = outbox[0]!;
+    try {
+      const r = await fetch('/api/office/changes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ patch }) });
+      if (r.status === 401) { outbox.length = 0; setStatus({ phase: 'signed-out', error: 'You were signed out. Sign in again.' }); break; }
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        outbox.length = 0;                                                   // the server refused: drop local edits and show the real data
+        setStatus({ error: j.error ?? 'That change could not be saved.', offline: false });
+        await pull(true);
+        break;
+      }
+      outbox.shift(); setStatus({ offline: false, error: '' });
+    } catch { setStatus({ offline: true }); break; }                    // the office server cannot be reached: keep the change and retry
+  }
+  flushing = false;
+  if (outbox.length && status.offline) setTimeout(() => void flush(), 3000);
+}
+function adopt(next: State) {
+  const keepWs = state.workspaces.some((w) => w.id === state.currentWorkspaceId) ? state.currentWorkspaceId : '';
+  state = { ...next, currentWorkspaceId: next.workspaces.some((w) => w.id === keepWs) ? keepWs : (next.workspaces[0]?.id ?? '') };
+  lastEmitted = state;
+}
+async function pull(force = false) {
+  if (!force && (flushing || outbox.length)) return;
+  const at = seq;
+  try {
+    const r = await fetch(`/api/office/state?since=${force ? -1 : rev}`, { cache: 'no-store' });
+    if (r.status === 401) { setStatus({ phase: 'signed-out' }); return; }
+    if (!r.ok) throw new Error('bad');
+    const j = (await r.json()) as { rev: number; state?: State; unchanged?: boolean };
+    if (status.offline) setStatus({ offline: false });
+    if (j.unchanged || !j.state) return;
+    if (!force && (seq !== at || flushing || outbox.length)) return;        // something changed here meanwhile; the next check will catch up
+    rev = j.rev; adopt(j.state); listeners.forEach((l) => l());
+  } catch { setStatus({ offline: true }); }
+}
+export async function startOffice() {
+  if (!OFFICE || typeof window === 'undefined') return;
+  try {
+    const me = (await (await fetch('/api/office/me', { cache: 'no-store' })).json()) as { needsSetup: boolean; signedIn: boolean; role: Role | null };
+    if (me.needsSetup) { setStatus({ phase: 'setup', role: null }); return; }
+    if (!me.signedIn) { setStatus({ phase: 'signed-out', role: null }); return; }
+    outbox.length = 0; rev = -1;
+    await pull(true);
+    setStatus({ phase: 'ready', role: me.role, error: '', offline: false });
+    if (!timer) timer = setInterval(() => { if (status.phase === 'ready') void pull(); }, 2000);
+  } catch { setStatus({ phase: 'loading', offline: true }); setTimeout(() => void startOffice(), 3000); }
+}
+export const refreshOffice = () => pull(true);
+export async function officeSignOut() {
+  await fetch('/api/office/logout', { method: 'POST' }).catch(() => undefined);
+  outbox.length = 0; state = blank(); lastEmitted = state; rev = -1;
+  setStatus({ phase: 'signed-out', role: null, error: '' });
+}
+if (OFFICE && typeof window !== 'undefined') void startOffice();
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);

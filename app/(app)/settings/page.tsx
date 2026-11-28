@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { PLAN_INFO, renameWorkspace, resetDemo, updateProfile, useStore } from '@/lib/store';
+import { OFFICE, PLAN_INFO, renameWorkspace, resetDemo, updateProfile, useStore } from '@/lib/store';
+import { OfficePeople } from '@/components/OfficePeople';
 
 type Theme = 'system' | 'light' | 'dark';
 function applyTheme(t: Theme) {
@@ -38,7 +39,7 @@ export default function Settings() {
           <div className="field" style={{ flex: 1 }}><label htmlFor="pn">Display name</label><input id="pn" className="inp" value={name} onChange={(e) => setName(e.target.value)} /></div>
           <button className="btn primary" disabled={!name.trim() || name.trim() === me?.name}>Save</button>
         </form>
-        <p className="help">Signed in as {s.members.find((m) => m.userId === s.currentUserId)?.email} · {role} · <Link href="/login" style={{ textDecoration: "underline" }}>Switch account</Link></p>
+        <p className="help">Signed in as {s.members.find((m) => m.userId === s.currentUserId)?.email} · {role} {!OFFICE && <>· <Link href="/login" style={{ textDecoration: "underline" }}>Switch account</Link></>}</p>
       </section>
 
       <section className="card setcard" aria-labelledby="h-ws">
@@ -49,9 +50,10 @@ export default function Settings() {
             <button className="btn primary" disabled={!ws.trim() || ws.trim() === cur?.name}>Save</button>
           </form>
         ) : <p className="help" style={{ marginTop: 0 }}>Only admins can rename the workspace.</p>}
-        <p className="help">{s.members.length} {s.members.length === 1 ? 'person' : 'people'} · {s.boards.length} boards · <b>{plan.name}</b> plan</p>
-        <Link className="btn" href="/settings/billing" style={{ marginTop: 'var(--space-3)' }}>Plans and billing</Link>
+        <p className="help">{s.members.length} {s.members.length === 1 ? 'person' : 'people'} · {s.boards.length} boards{!OFFICE && <> · <b>{plan.name}</b> plan</>}</p>
+        {!OFFICE && <Link className="btn" href="/settings/billing" style={{ marginTop: 'var(--space-3)' }}>Plans and billing</Link>}
       </section>
+      {OFFICE && <OfficePeople />}
 
       <section className="card setcard" aria-labelledby="h-look">
         <h2 id="h-look" className="wt">Appearance</h2>
@@ -62,11 +64,11 @@ export default function Settings() {
         </div>
       </section>
 
-      <section className="card setcard" aria-labelledby="h-demo">
+      {!OFFICE && <section className="card setcard" aria-labelledby="h-demo">
         <h2 id="h-demo" className="wt">Demo data</h2>
         <p className="help" style={{ marginTop: 0 }}>Everything here is stored in your browser. Reset to start over with the sample boards.</p>
         <button className="btn" onClick={async () => { await resetDemo(); flash('Demo data reset'); }}>Reset demo data</button>
-      </section>
+      </section>}
     </div>
   );
 }

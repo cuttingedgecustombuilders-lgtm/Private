@@ -6,11 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "build:office": "node scripts/office.mjs build",
+    "start:office": "node scripts/office.mjs start",
     "typecheck": "tsc --noEmit",
     "test:server": "node --import tsx --test tests/server.test.ts",
     "test:office": "node --conditions react-server --import tsx --test tests/office.test.ts",
     "test:db": "node --test supabase/tests/rls.test.mjs",
     "test:e2e": "playwright test",
+    "test:office-e2e": "playwright test -c playwright.office.config.ts",
     "test": "npm run test:server && npm run test:office && npm run test:db"
   },
   "dependencies": {

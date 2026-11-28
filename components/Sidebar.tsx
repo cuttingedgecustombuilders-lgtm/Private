@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Icon } from './Icon';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { OPEN_SEARCH } from './SearchPalette';
-import { useStore, createBoard, switchUser } from '@/lib/store';
+import { useStore, createBoard, switchUser, OFFICE, officeSignOut } from '@/lib/store';
 
 export function Sidebar({ open = false }: { open?: boolean }) {
   const s = useStore();
@@ -38,7 +38,7 @@ export function Sidebar({ open = false }: { open?: boolean }) {
             <label className="sr-only" htmlFor="nb">Board name</label>
             <input id="nb" className="inp" autoFocus placeholder="Board name" value={name} onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') setAdding(false); }} />
-            {err && <p className="help err" role="alert">{err} <Link href="/settings/billing">See plans</Link></p>}
+            {err && <p className="help err" role="alert">{err}{!OFFICE && <> <Link href="/settings/billing">See plans</Link></>}</p>}
           </form>
         )}
         {s.boards.filter((b) => b.workspaceId === s.currentWorkspaceId).map((b) => (
@@ -50,12 +50,20 @@ export function Sidebar({ open = false }: { open?: boolean }) {
         <Link href="/dashboards/weekly" className="nav" aria-current={cur('/dashboards/weekly')}><Icon name="chart" /> Weekly overview</Link>
       </nav>
       <div className="spacer" />
+      {OFFICE ? (
+        <div style={{ padding: '0 var(--space-3)', display: 'grid', gap: 'var(--space-2)' }}>
+          <span style={{ fontSize: 'var(--text-xs-size)', color: 'var(--color-text-subtle)' }}>Signed in as</span>
+          <b style={{ fontWeight: 600 }}>{s.users.find((u) => u.id === s.currentUserId)?.name}</b>
+          <button className="btn sm" onClick={async () => { await officeSignOut(); router.replace('/login'); }}>Sign out</button>
+        </div>
+      ) : (
       <div className="field" style={{ padding: '0 var(--space-3)' }}>
         <label htmlFor="as" style={{ fontSize: 'var(--text-xs-size)', color: 'var(--color-text-subtle)' }}>Viewing as</label>
         <select id="as" className="inp sel" style={{ width: '100%' }} value={s.currentUserId} onChange={(e) => switchUser(e.target.value)}>
           {s.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
         </select>
       </div>
+      )}
       <Link href="/settings" className="nav" aria-current={cur('/settings')}><Icon name="gear" /> Settings</Link>
     </aside>
   );

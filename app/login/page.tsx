@@ -2,11 +2,24 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { OfficeAuth } from '@/components/OfficeAuth';
+import { OFFICE, useOfficeStatus } from '@/lib/store';
 import { authIsLive, requestPasswordReset, signInGoogle, signInPassword, signUpPassword } from '@/lib/auth-client';
 
 type Errs = Partial<Record<'name' | 'email' | 'password' | 'form', string>>;
 
 export default function Login() {
+  if (OFFICE) return <OfficeLogin />;
+  return <DemoLogin />;
+}
+function OfficeLogin() {
+  const router = useRouter();
+  const st = useOfficeStatus();
+  useEffect(() => { if (st.phase === 'ready') router.replace('/'); }, [st.phase, router]);
+  return <OfficeAuth />;
+}
+
+function DemoLogin() {
   const router = useRouter();
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in');
   useEffect(() => { if (new URLSearchParams(window.location.search).get('mode') === 'up') setMode('up'); }, []);

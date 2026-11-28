@@ -10,3 +10,6 @@ playwright-report
 .env
 .env.*
 !.env.example
+data/
+backups/
+.next-office/
