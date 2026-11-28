@@ -2,6 +2,14 @@
 
 Date: 2026-11-28  Commit: `736d1a0` (plus this file)  Go from user: **not asked for: the preflight fails**
 
+## Demo deployment (2026-11-28)
+
+The user published the app to **https://weeklyhorse.vercel.app** themselves. I did not deploy it and could not reach it from the build session, so it is **not verified by me**. Check it by hand, on desktop and phone.
+
+This is a **demo, not a launch**. It runs on the demo data layer: no sign-in, one shared set of fake data, a "Viewing as" role switcher open to anyone, data kept only in each visitor's browser (`localStorage`), no Stripe, no email. Do not share it as a working product or collect anything from real people on it. The preflight verdict below still stands: do not launch until the open must-haves, the real backend, the logo and the legal pages are done.
+
+Still to do for this deployment: add `weeklyhorse.com` under the Vercel project's Domains once bought, replace the temporary logo and favicon, check titles and the social image.
+
 ## Verdict: do not deploy
 
 The preflight has **4 hard failures** and several unchecked items that need your accounts. Nothing was deployed, bought, signed up for or switched to live. Nothing in this session touches a real service.
