@@ -22,6 +22,8 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   const [tab, setTab] = useState<'table' | 'kanban' | 'calendar' | 'timeline'>('table');
   const [view, setView] = useState<ViewSettings>(emptyView);
   const [openId, setOpenId] = useState<string | null>(null);
+  const labelIds = s.columns.filter((c) => c.boardId === id && c.type === 'status').flatMap((c) => (c.settings.labels ?? []).map((l) => l.id)).join(',');
+  useEffect(() => { const known = new Set(labelIds.split(',')); setView((v) => (v.statusIds.every((x) => known.has(x)) ? v : { ...v, statusIds: v.statusIds.filter((x) => known.has(x)) })); }, [labelIds]);
   const [dialog, setDialog] = useState<null | 'share' | 'automations' | 'form'>(null);
   useEffect(() => { const q = new URLSearchParams(window.location.search).get('item'); if (q) setOpenId(q); }, [id]);
   if (!board) {

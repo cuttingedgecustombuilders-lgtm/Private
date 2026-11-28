@@ -5,7 +5,7 @@ Create board,boards,must,yes,yes,blank and three templates; Free plan limit of 3
 Groups with colour and collapse,boards,must,yes,yes,colour is automatic; no colour picker yet
 Items with inline rename,boards,must,yes,yes,
 Add/rename/delete/reorder columns,columns,must,yes,yes,"add, rename, delete and reorder (drag or Move left/right); every group's table follows"
-Status column with custom labels,columns,must,yes,partial,status works with 3-5 preset labels; label editor missing
+Status column with custom labels,columns,must,yes,yes,"Label editor: rename, recolour, add (up to 12), remove, reorder; removing clears the label on items and pauses automations that need it, and says so first; same rules as the database function update_status_labels"
 People column,columns,must,yes,yes,multi-select popover
 Date column,columns,must,yes,yes,native date input; overdue and today styling
 Text and long text columns,columns,must,yes,partial,single-line text only

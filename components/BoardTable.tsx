@@ -7,6 +7,7 @@ import * as store from '@/lib/store';
 import { canEdit } from '@/lib/store';
 import { applyView, activeFilterCount, type ViewSettings } from '@/lib/view';
 import { stepTarget } from '@/lib/order';
+import { LabelEditor } from './LabelEditor';
 import type { CellValue, Column, ColumnType, Group, Item, State } from '@/lib/types';
 
 const TYPES: { type: ColumnType; label: string; icon: string }[] = [
@@ -78,8 +79,9 @@ function AddItemRow({ boardId, groupId, span, ro }: { boardId: string; groupId: 
   );
 }
 
-function ColumnHeader({ col, cols, ro, dnd }: { col: Column; cols: Column[]; ro: boolean; dnd: Dnd }) {
+function ColumnHeader({ col, cols, ro, dnd, s }: { col: Column; cols: Column[]; ro: boolean; dnd: Dnd; s: State }) {
   const [renaming, setRenaming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(col.title);
   return (
     <th scope="col"
@@ -118,6 +120,7 @@ function ColumnHeader({ col, cols, ro, dnd }: { col: Column; cols: Column[]; ro:
           {(close) => (
             <>
               <button role="menuitem" className="opt" onClick={() => { setDraft(col.title); setRenaming(true); close(); }}>Rename</button>
+              {col.type === 'status' && <button role="menuitem" className="opt" onClick={() => { setEditing(true); close(); }}>Edit labels…</button>}
               <button role="menuitem" className="opt" disabled={stepTarget(cols, col.id, -1) === undefined}
                 onClick={() => { store.moveColumn(col.id, stepTarget(cols, col.id, -1) ?? null); dnd.announce(`Moved column ${col.title} left`); close(); }}>Move left</button>
               <button role="menuitem" className="opt" disabled={stepTarget(cols, col.id, 1) === undefined}
@@ -127,6 +130,7 @@ function ColumnHeader({ col, cols, ro, dnd }: { col: Column; cols: Column[]; ro:
           )}
         </Popover>}
       </div>
+      {editing && <LabelEditor col={col} s={s} onClose={() => setEditing(false)} />}
     </th>
   );
 }
@@ -202,7 +206,7 @@ function GroupBlock({ group, groups, cols, s, boardId, view, onOpen, dnd }: { gr
         <table className="bt" aria-label={group.title} style={{ minWidth: NAME_MIN + MORE_W + cols.reduce((n, c) => n + COL_W[c.type], 0) }}>
           <colgroup><col />{cols.map((c) => <col key={c.id} style={{ width: COL_W[c.type] }} />)}<col style={{ width: MORE_W }} /></colgroup>
           <thead>
-            <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} cols={cols} ro={ro} dnd={dnd} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
+            <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} cols={cols} ro={ro} dnd={dnd} s={s} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
           </thead>
           <tbody>
             {items.length === 0 && (

@@ -5,7 +5,8 @@ import { useSyncExternalStore } from 'react';
 import { seed } from './seed';
 import { PLAN_INFO } from './plans';
 import { reorder } from './order';
-import type { FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
+import { validateLabels } from './labels';
+import type { StatusLabel, FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
 const KEY = 'weekly-horse:v2';
 let state: State = seed();
@@ -163,6 +164,34 @@ export async function createColumn(boardId: string, type: ColumnType, title: str
     : {};
   const col: Column = { id: uid('c'), boardId, type, title, settings, position: pos };
   state = { ...state, columns: [...state.columns, col] }; emit(); await wait(); return col;
+}
+// Edit a status column's labels. Same rules and same effects as the database function update_status_labels:
+// removing a label clears it on every item that used it and pauses automations that depend on it.
+export async function updateStatusLabels(columnId: string, labels: StatusLabel[]): Promise<{ ok: true; cleared: number; paused: number } | { ok: false; error: string }> {
+  if (!editable()) return { ok: false, error: 'You have view-only access.' };
+  const col = state.columns.find((c) => c.id === columnId);
+  if (!col || col.type !== 'status') return { ok: false, error: 'That is not a status column.' };
+  const errs = validateLabels(labels);
+  const first = Object.values(errs)[0];
+  if (first) return { ok: false, error: first };
+  const next = labels.map((l) => ({ id: l.id.startsWith('new-') ? uid('l') : l.id, name: l.name.trim(), tone: l.tone }));
+  const removed = new Set((col.settings.labels ?? []).map((l) => l.id).filter((id) => !next.some((n) => n.id === id)));
+  const cells = { ...state.cells };
+  let cleared = 0;
+  for (const it of state.items.filter((i) => i.boardId === col.boardId)) {
+    const key = `${it.id}:${columnId}`;
+    if (typeof cells[key] === 'string' && removed.has(cells[key] as string)) { cells[key] = null; cleared++; }
+  }
+  let paused = 0;
+  const automations = state.automations.map((a) => {
+    if (a.boardId !== col.boardId || !a.enabled) return a;
+    const uses = (a.trigger.type === 'status_changed' && a.trigger.labelId !== null && removed.has(a.trigger.labelId)) || (a.action.type === 'set_status' && removed.has(a.action.labelId));
+    if (uses) { paused++; return { ...a, enabled: false }; }
+    return a;
+  });
+  state = { ...state, cells, automations, columns: state.columns.map((c) => (c.id === columnId ? { ...c, settings: { ...c.settings, labels: next } } : c)) };
+  emit(); await wait();
+  return { ok: true, cleared, paused };
 }
 export async function renameColumn(id: string, title: string) {
   if (!editable()) return;

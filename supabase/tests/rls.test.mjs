@@ -235,3 +235,52 @@ test('Stripe events: the id is unique, so a repeat delivery is detected', async 
   await svc(`insert into stripe_events (id, type) values ('evt_1', 'x')`);
   await assert.rejects(() => svc(`insert into stripe_events (id, type) values ('evt_1', 'x')`), /duplicate key/);
 });
+
+// ------------------------------------------------------------------ editing status labels
+const L3 = (extra = []) => [{ id: 'l-todo', name: 'To do', tone: 'slate' }, { id: 'l-doing', name: 'Doing', tone: 'amber' }, { id: 'l-done', name: 'Done', tone: 'sage' }, ...extra];
+async function setupLabels() {
+  await svc(`update columns set settings = $1 where id = $2`, [JSON.stringify({ labels: L3() }), ids.c1s]);
+  await svc(`delete from cell_values where column_id = $1`, [ids.c1s]);
+  await svc(`delete from automations where board_id = $1`, [ids.b1]);
+  const i2 = (await svc(`insert into items (board_id, group_id, name) values ($1, $2, 'Second') returning id`, [ids.b1, ids.g1])).rows[0].id;
+  await svc(`insert into cell_values (item_id, column_id, value) values ($1, $2, '"l-doing"'), ($3, $2, '"l-done"')`, [ids.i1, ids.c1s, i2]);
+  await svc(`insert into automations (board_id, name, trigger, action) values ($1, 'when doing', $2, $3), ($1, 'unrelated', $4, $5)`,
+    [ids.b1, JSON.stringify({ type: 'status_changed', columnId: ids.c1s, labelId: 'l-doing' }), JSON.stringify({ type: 'notify', userId: U.A }),
+     JSON.stringify({ type: 'status_changed', columnId: ids.c1s, labelId: 'l-done' }), JSON.stringify({ type: 'notify', userId: U.A })]);
+  return i2;
+}
+const call = (user, labels, col = ids.c1s) => as(user, `select public.update_status_labels($1, $2) r`, [col, JSON.stringify(labels)]);
+
+test('labels: renaming and recolouring keeps ids, so items keep their status', async () => {
+  await setupLabels();
+  await call(U.B, L3().map((l) => (l.id === 'l-doing' ? { ...l, name: 'Working', tone: 'coral' } : l)));
+  const cols = (await svc(`select settings from columns where id = $1`, [ids.c1s])).rows[0].settings.labels;
+  assert.deepEqual(cols.map((l) => l.name), ['To do', 'Working', 'Done']);
+  assert.equal((await svc(`select count(*)::int n from cell_values where column_id = $1 and value = '"l-doing"'`, [ids.c1s])).rows[0].n, 1);
+});
+test('labels: removing one clears it on every item and pauses only the automations that need it', async () => {
+  await setupLabels();
+  const r = (await call(U.B, L3().filter((l) => l.id !== 'l-doing'))).rows[0].r;
+  assert.deepEqual(r, { cleared: 1, paused: 1 });
+  assert.equal((await svc(`select count(*)::int n from cell_values where column_id = $1 and value = 'null'::jsonb`, [ids.c1s])).rows[0].n, 1);
+  const a = (await svc(`select name, enabled from automations where board_id = $1 order by name`, [ids.b1])).rows;
+  assert.deepEqual(a.map((x) => [x.name, x.enabled]), [['unrelated', true], ['when doing', false]]);
+});
+test('labels: only people who can write the board may edit; another company cannot even see the column', async () => {
+  await setupLabels();
+  await assert.rejects(() => call(U.C, L3()), /not allowed/);                  // viewer
+  await assert.rejects(() => call(U.G, L3()), /not allowed|not found/);        // guest
+  await assert.rejects(() => call(U.D, L3()), /column not found/);             // other tenant
+  await assert.rejects(() => as(U.B, `select public.update_status_labels($1, $2)`, [ids.c1n, '[]']), /not a status column/);
+});
+test('labels: invalid lists are refused and change nothing', async () => {
+  await setupLabels();
+  const bad = [
+    [[], /at least one/], [Array.from({ length: 13 }, (_, i) => ({ id: `x${i}`, name: `L${i}`, tone: 'sage' })), /up to 12/],
+    [[{ id: 'a', name: 'Same', tone: 'sage' }, { id: 'b', name: ' same ', tone: 'sky' }], /different/],
+    [[{ id: 'a', name: '   ', tone: 'sage' }], /needs a name/], [[{ id: 'a', name: 'x'.repeat(31), tone: 'sage' }], /30 characters/],
+    [[{ id: 'a', name: 'Ok', tone: 'neon' }], /eight colours/], [[{ id: 'a', name: 'Ok' }], /eight colours/], [[{ name: 'Ok', tone: 'sage' }], /needs an id/],
+  ];
+  for (const [labels, re] of bad) await assert.rejects(() => call(U.B, labels), re);
+  assert.deepEqual((await svc(`select settings from columns where id = $1`, [ids.c1s])).rows[0].settings.labels.map((l) => l.id), ['l-todo', 'l-doing', 'l-done']);
+});

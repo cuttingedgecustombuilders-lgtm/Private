@@ -216,3 +216,19 @@ test('stepTarget: one step up and down, and the edges', () => {
   assert.equal(stepTarget(l, 'c', 1), undefined);
   assert.equal(stepTarget(l, 'zzz', 1), undefined);
 });
+
+// ------------------------------------------------------------------ status label rules
+import { validateLabels, MAX_LABELS } from '../lib/labels';
+const lab = (id: string, name: string, tone = 'sage') => ({ id, name, tone: tone as 'sage' });
+test('labels: a normal list is valid', () => assert.deepEqual(validateLabels([lab('a', 'Done'), lab('b', 'In progress', 'amber')]), {}));
+test('labels: empty list, blank name, long name, bad colour', () => {
+  assert.ok(validateLabels([])['*']);
+  assert.ok(validateLabels([lab('a', '   ')]).a);
+  assert.ok(validateLabels([lab('a', 'x'.repeat(31))]).a);
+  assert.ok(validateLabels([lab('a', 'Ok', 'neon')]).a);
+});
+test('labels: duplicate names are caught case-insensitively and both rows are flagged', () => {
+  const e = validateLabels([lab('a', 'Done'), lab('b', ' done ')]);
+  assert.ok(e.a && e.b);
+});
+test('labels: at most 12', () => assert.ok(validateLabels(Array.from({ length: MAX_LABELS + 1 }, (_, i) => lab(`l${i}`, `L${i}`)))['*']));

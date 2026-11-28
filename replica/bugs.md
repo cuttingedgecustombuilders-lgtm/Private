@@ -84,3 +84,11 @@ Both were caught by the existing tests the moment the new handle went in, before
 - Screen: S05
 - Evidence: failing test F14-H8 ("`<svg>` intercepts pointer events").
 - Status: fixed (icon ignores the pointer, handle is above it).
+
+### BUG-010: On a phone the pinned item column left no room to reach the other columns
+- Severity: S2 (the "same on every screen" claim)
+- Screen: S05
+- Steps: open a board at 390px wide and try to open a column menu such as Status.
+- Actual: the item column is pinned at 280px, leaving about 60px of a 390px screen; the Status menu sat under the pinned column and could not be clicked (`<th>` intercepts pointer events).
+- Evidence: failing test F15-M1.
+- Status: fixed. Below 700px wide the item column scrolls with the others. On wider screens it stays pinned.
