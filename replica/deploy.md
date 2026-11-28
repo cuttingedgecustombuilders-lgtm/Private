@@ -31,7 +31,7 @@ And before you buy anything: the name checks have not been run (`brand.md`), and
 
 ## Save the work first
 
-This session runs in a temporary container. **The code, tests and every file in `replica/` exist only there**, in a local git repository with 16 commits and no remote. Vercel connects to a repository on GitHub, so the code has to be pushed to one anyway. Create an **empty private GitHub repository** and tell me its name; I will ask for write access to it (you will be asked to approve) and push. Do not put `.env.local` in it; `.gitignore` already blocks it.
+This session runs in a temporary container. **The code, tests and every file in `replica/` exist only there**, in a local git repository with 12 commits and no remote. Vercel connects to a repository on GitHub, so the code has to be pushed to one anyway. Create an **empty private GitHub repository** and tell me its name; I will ask for write access to it (you will be asked to approve) and push. Do not put `.env.local` in it; `.gitignore` already blocks it.
 
 ## Production (you create the accounts; I write the exact steps)
 
