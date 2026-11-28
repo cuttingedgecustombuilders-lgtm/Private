@@ -124,3 +124,31 @@ Both were caught by the existing tests the moment the new handle went in, before
 - Screen: S05 cell editors for long text, date and timeline
 - Evidence: axe `aria-required-children`: a menu must contain menu items, not a text box.
 - Status: fixed. Panels that hold fields are now dialogs; only lists of choices are menus.
+
+## Found and fixed while building workspaces (2026-11-28)
+
+### BUG-015: There was no navigation at all on a phone
+- Severity: S1 for the "same on every screen" promise (a core flow was blocked)
+- Screen: every screen inside the app
+- Steps: open any board on a screen narrower than 900px and try to reach another board, the inbox or settings.
+- Actual: the sidebar was hidden at that width and nothing replaced it, so the only way around was the browser's back button.
+- Evidence: found while writing the workspace tests (the workspace switcher lives in the sidebar). Test F18-M1.
+- Status: fixed. Below 900px a bar at the top opens the sidebar as a drawer; it closes when you choose something, on Escape (focus goes back to the button) or by tapping outside, and is out of the tab order while closed.
+
+### BUG-016: Dialogs opened from the sidebar sat underneath the page
+- Severity: S2
+- Steps: on a board, open the workspace menu and choose New workspace or Delete workspace; try to click a button in the dialog.
+- Actual: the dialog was drawn inside the sidebar, which is its own layer behind the page content, so page elements (such as the "Add item" input) were on top of it and took the clicks.
+- Evidence: failing test F18-H5 ("`<input id=add-g1>` intercepts pointer events").
+- Status: fixed. Every dialog is now drawn at the top level of the page.
+
+### BUG-017: Menus opened from the phone drawer were hidden behind it
+- Severity: S2
+- Evidence: failing test F18-M2 (the workspace menu appeared under the drawer and could not be clicked).
+- Status: fixed. Menus now sit above the drawer and dialogs.
+
+### BUG-018: Typing in a dialog moved the keyboard focus around
+- Severity: S3 (screen readers announce the jumps)
+- Screen: every dialog
+- Actual: the dialog re-ran its focus handling on every keystroke, briefly handing focus back to the button that opened it before taking it again.
+- Status: fixed. Focus is set once when the dialog opens and returned when it closes.

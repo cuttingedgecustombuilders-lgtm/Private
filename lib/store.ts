@@ -6,7 +6,7 @@ import { seed } from './seed';
 import { PLAN_INFO } from './plans';
 import { reorder } from './order';
 import { validateLabels } from './labels';
-import type { SavedView, SavedViewSettings, StatusLabel, FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
+import type { Workspace, SavedView, SavedViewSettings, StatusLabel, FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
 const KEY = 'weekly-horse:v2';
 let state: State = seed();
@@ -71,7 +71,8 @@ export async function createBoard(name: string, tone: Tone = 'teal', kind: Templ
   const err = limitError();
   if (err) return { ok: false, error: err };
   const id = uid('b');
-  const board: Board = { id, workspaceId: 'w1', name, description: '', tone };
+  const wsId = state.workspaces.some((w) => w.id === state.currentWorkspaceId) ? state.currentWorkspaceId : state.workspaces[0].id;
+  const board: Board = { id, workspaceId: wsId, name, description: '', tone };
   const L = (n: string, t: Tone) => ({ id: uid('l'), name: n, tone: t });
   const labelsFor = kind === 'pipeline' ? [L('New lead', 'sky'), L('Talking', 'amber'), L('Proposal sent', 'violet'), L('Won', 'sage'), L('Lost', 'coral')]
     : kind === 'content' ? [L('Idea', 'slate'), L('Drafting', 'amber'), L('In review', 'violet'), L('Scheduled', 'sky'), L('Published', 'sage')]
@@ -348,9 +349,68 @@ export async function updateProfile(name: string) {
   const initials = n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   state = { ...state, users: state.users.map((u) => (u.id === state.currentUserId ? { ...u, name: n, initials } : u)) }; emit(); await wait();
 }
-export async function renameWorkspace(name: string) {
-  const n = name.trim(); if (!n) return;
-  state = { ...state, workspaces: state.workspaces.map((w, i) => (i === 0 ? { ...w, name: n } : w)) }; emit(); await wait();
+// ---- workspaces: a way to group boards; people and billing stay with the account ----
+export const MAX_WORKSPACES = 20;
+export const MAX_WORKSPACE_NAME = 80;
+const isAdmin = () => state.members.find((m) => m.userId === state.currentUserId)?.role === 'admin';
+type WsResult = { ok: true; workspace: Workspace } | { ok: false; error: string };
+function checkWorkspaceName(name: string, exceptId?: string): string | null {
+  const n = name.trim();
+  if (!n) return 'Give the workspace a name.';
+  if (n.length > MAX_WORKSPACE_NAME) return `Use ${MAX_WORKSPACE_NAME} characters or fewer.`;
+  if (state.workspaces.some((w) => w.id !== exceptId && w.name.trim().toLowerCase() === n.toLowerCase())) return 'You already have a workspace with that name.';
+  return null;
+}
+export async function createWorkspace(name: string): Promise<WsResult> {
+  if (!isAdmin()) return { ok: false, error: 'Only admins can create workspaces.' };
+  const bad = checkWorkspaceName(name); if (bad) return { ok: false, error: bad };
+  if (state.workspaces.length >= MAX_WORKSPACES) return { ok: false, error: `An account can have up to ${MAX_WORKSPACES} workspaces.` };
+  const workspace: Workspace = { id: uid('w'), name: name.trim() };
+  state = { ...state, workspaces: [...state.workspaces, workspace], currentWorkspaceId: workspace.id }; emit(); await wait();
+  return { ok: true, workspace };
+}
+export const workspaceIdNow = () => state.currentWorkspaceId;
+export async function switchWorkspace(id: string) {
+  if (!state.workspaces.some((w) => w.id === id) || state.currentWorkspaceId === id) return;
+  state = { ...state, currentWorkspaceId: id }; emit(); await wait();
+}
+export async function renameWorkspace(id: string, name: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isAdmin()) return { ok: false, error: 'Only admins can rename workspaces.' };
+  const bad = checkWorkspaceName(name, id); if (bad) return { ok: false, error: bad };
+  state = { ...state, workspaces: state.workspaces.map((w) => (w.id === id ? { ...w, name: name.trim() } : w)) }; emit(); await wait();
+  return { ok: true };
+}
+// Deletes the workspace and every board in it, with everything on them. Never the last workspace.
+export async function deleteWorkspace(id: string): Promise<{ ok: true; boards: number; items: number } | { ok: false; error: string }> {
+  if (!isAdmin()) return { ok: false, error: 'Only admins can delete workspaces.' };
+  if (state.workspaces.length <= 1) return { ok: false, error: 'An account needs at least one workspace.' };
+  if (!state.workspaces.some((w) => w.id === id)) return { ok: false, error: 'That workspace is already gone.' };
+  const boardIds = new Set(state.boards.filter((b) => b.workspaceId === id).map((b) => b.id));
+  const itemIds = new Set(state.items.filter((i) => boardIds.has(i.boardId)).map((i) => i.id));
+  const cells = Object.fromEntries(Object.entries(state.cells).filter(([k]) => !itemIds.has(k.split(':')[0])));
+  const remaining = state.workspaces.filter((w) => w.id !== id);
+  state = { ...state,
+    workspaces: remaining,
+    currentWorkspaceId: state.currentWorkspaceId === id ? remaining[0].id : state.currentWorkspaceId,
+    boards: state.boards.filter((b) => !boardIds.has(b.id)),
+    groups: state.groups.filter((g) => !boardIds.has(g.boardId)),
+    columns: state.columns.filter((c) => !boardIds.has(c.boardId)),
+    items: state.items.filter((i) => !itemIds.has(i.id)),
+    cells,
+    updates: state.updates.filter((u) => !itemIds.has(u.itemId)),
+    activity: state.activity.filter((a) => !itemIds.has(a.itemId)),
+    automations: state.automations.filter((a) => !boardIds.has(a.boardId)),
+    forms: state.forms.filter((f) => !boardIds.has(f.boardId)),
+    savedViews: state.savedViews.filter((v) => !boardIds.has(v.boardId)),
+    notifications: state.notifications.filter((n) => !boardIds.has(n.boardId)),
+  };
+  emit(); await wait();
+  return { ok: true, boards: boardIds.size, items: itemIds.size };
+}
+export async function moveBoard(boardId: string, workspaceId: string) {
+  if (!editable()) return;
+  if (!state.workspaces.some((w) => w.id === workspaceId)) return;
+  state = { ...state, boards: state.boards.map((b) => (b.id === boardId ? { ...b, workspaceId } : b)) }; emit(); await wait();
 }
 export async function setPlan(plan: Plan, seats: number, annual: boolean) {
   state = { ...state, plan, seats, annual }; emit(); await wait();

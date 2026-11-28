@@ -319,3 +319,43 @@ test('long text: members can add the column; up to 5000 characters are accepted;
   await assert.rejects(() => as(U.C, `insert into columns (board_id, type, title) values ($1, 'long_text', 'Nope')`, [ids.b1]), /row-level security/);
   await assert.rejects(() => as(U.B, `insert into columns (board_id, type, title) values ($1, 'made_up', 'Bad')`, [ids.b1]), /check constraint/);
 });
+
+// ------------------------------------------------------------------ workspaces
+test('workspaces: only admins create; names are unique; at most 20 per account', async () => {
+  await svc(`insert into memberships (account_id, user_id, role) values ($1, $2, 'member') on conflict do nothing`, [ids.a3, U.X]);
+  const mk = (user, name) => as(user, `select public.create_workspace($1, $2) id`, [ids.a3, name]);
+  const id = (await mk(U.F, 'Client work')).rows[0].id;
+  assert.equal((await rows(U.F, `select name from workspaces where id = $1`, [id]))[0].name, 'Client work');
+  await assert.rejects(() => mk(U.X, 'Member made'), /only admins/);
+  await assert.rejects(() => as(U.D, `select public.create_workspace($1, 'x')`, [ids.a3]), /only admins/);       // not even in this account
+  await assert.rejects(() => mk(U.F, ' CLIENT work '), /duplicate key/);
+  await assert.rejects(() => mk(U.F, '   '), /give the workspace a name/);
+  await assert.rejects(() => mk(U.F, 'x'.repeat(81)), /80 characters/);
+  for (let i = 0; i < 18; i++) await mk(U.F, `Extra ${i}`);                                                        // Studio + Client work + 18 = 20
+  await assert.rejects(() => mk(U.F, 'One too many'), /workspace_limit/);
+});
+test('workspaces: a board can move within its account, never into another account or by a viewer', async () => {
+  await svc(`update accounts set plan = 'basic' where id = $1`, [ids.a3]);           // the Free board limit is not what this test is about
+  const ws2 = (await svc(`select id from workspaces where account_id = $1 and name = 'Client work'`, [ids.a3])).rows[0].id;
+  const b = (await svc(`insert into boards (account_id, workspace_id, name) values ($1, $2, 'Movable') returning id`, [ids.a3, ids.w3])).rows[0].id;
+  await as(U.F, `update boards set workspace_id = $1 where id = $2`, [ws2, b]);
+  assert.equal((await svc(`select workspace_id from boards where id = $1`, [b])).rows[0].workspace_id, ws2);
+  await assert.rejects(() => as(U.F, `update boards set workspace_id = $1 where id = $2`, [ids.w1, b]), /different account/);
+  await assert.rejects(() => svc(`insert into boards (account_id, workspace_id, name) values ($1, $2, 'Wrong place')`, [ids.a3, ids.w1]), /different account/);
+  await svc(`update memberships set role = 'viewer' where account_id = $1 and user_id = $2`, [ids.a3, U.X]);
+  await touchesNothing(U.X, `update boards set workspace_id = $1 where id = $2`, [ids.w3, b]);                  // a viewer cannot move it
+  await svc(`delete from boards where id = $1`, [b]);
+});
+test('workspaces: deleting needs an admin, refuses the last one, and takes its boards and items with it', async () => {
+  const ws2 = (await svc(`select id from workspaces where account_id = $1 and name = 'Client work'`, [ids.a3])).rows[0].id;
+  const b = (await svc(`insert into boards (account_id, workspace_id, name) values ($1, $2, 'Doomed') returning id`, [ids.a3, ws2])).rows[0].id;
+  const g = (await svc(`insert into groups (board_id, title) values ($1, 'G') returning id`, [b])).rows[0].id;
+  await svc(`insert into items (board_id, group_id, name) values ($1, $2, 'one'), ($1, $2, 'two')`, [b, g]);
+  await assert.rejects(() => as(U.X, `select public.delete_workspace($1)`, [ws2]), /only admins/);
+  await assert.rejects(() => as(U.D, `select public.delete_workspace($1)`, [ws2]), /workspace not found/);       // another company cannot even see it
+  const r = (await as(U.F, `select public.delete_workspace($1) r`, [ws2])).rows[0].r;
+  assert.deepEqual(r, { boards: 1, items: 2 });
+  assert.equal((await svc(`select count(*)::int n from items where board_id = $1`, [b])).rows[0].n, 0);
+  await svc(`delete from workspaces where account_id = $1 and id <> $2`, [ids.a3, ids.w3]);
+  await assert.rejects(() => as(U.F, `select public.delete_workspace($1)`, [ids.w3]), /last_workspace/);
+});

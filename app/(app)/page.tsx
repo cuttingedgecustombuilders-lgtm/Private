@@ -9,11 +9,11 @@ export default function Home() {
     <div className="page">
       <h1>Good to see you, {me?.name.split(' ')[0]}</h1>
       <p className="sub">Here is what is on your boards.</p>
-      {s.boards.length === 0 ? (
+      {s.boards.filter((b) => b.workspaceId === s.currentWorkspaceId).length === 0 ? (
         <div className="empty card"><h2>No boards yet</h2><p>Use the plus next to your workspace name to make your first one.</p></div>
       ) : (
         <div className="grid">
-          {s.boards.map((b) => {
+          {s.boards.filter((b) => b.workspaceId === s.currentWorkspaceId).map((b) => {
             const n = s.items.filter((i) => i.boardId === b.id).length;
             return (
               <Link key={b.id} href={`/boards/${b.id}`} className={`bcard tone-${b.tone}`}>

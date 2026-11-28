@@ -38,6 +38,7 @@ export interface Workspace { id: string; name: string }
 
 export interface State {
   workspaces: Workspace[];
+  currentWorkspaceId: string;
   users: User[];
   boards: Board[];
   groups: Group[];

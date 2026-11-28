@@ -42,6 +42,7 @@ export function seed(): State {
   return {
     currentUserId: 'u1',
     workspaces: [{ id: 'w1', name: 'Studio' }],
+    currentWorkspaceId: 'w1',
     users: [
       { id: 'u1', name: 'Maya Rivera', initials: 'MR', tone: 'sage' },
       { id: 'u2', name: 'Jon Kessler', initials: 'JK', tone: 'violet' },

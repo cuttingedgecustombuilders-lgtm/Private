@@ -78,7 +78,7 @@ export default function Dashboard() {
           <label htmlFor="db-board">Boards</label>
           <select id="db-board" className="inp sel" value={board} onChange={(e) => setBoard(e.target.value)}>
             <option value="all">All boards</option>
-            {s.boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {s.boards.map((b) => <option key={b.id} value={b.id}>{b.name}{s.workspaces.length > 1 ? ` · ${s.workspaces.find((w) => w.id === b.workspaceId)?.name ?? ''}` : ''}</option>)}
           </select>
         </div>
         <button className="btn" aria-pressed={table} onClick={() => setTable((t) => !t)}>{table ? 'Show charts' : 'Show as tables'}</button>

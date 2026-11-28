@@ -12,6 +12,8 @@ import { Calendar } from '@/components/Calendar';
 import { Timeline } from '@/components/Timeline';
 import { emptyView, type ViewSettings } from '@/lib/view';
 import { canEdit } from '@/lib/store';
+import * as store from '@/lib/store';
+import { Popover } from '@/components/Popover';
 import { Icon } from '@/components/Icon';
 import { useStore } from '@/lib/store';
 
@@ -23,6 +25,9 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   const [view, setView] = useState<ViewSettings>(emptyView);
   const [openId, setOpenId] = useState<string | null>(null);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  // opening a board that lives in another workspace (from the inbox, a link) switches to that workspace
+  const boardWs = s.boards.find((b) => b.id === id)?.workspaceId;
+  useEffect(() => { if (boardWs) store.switchWorkspace(boardWs); }, [boardWs]);
   // a different board starts with a clean search, filters and open item
   useEffect(() => { setView(emptyView); setActiveViewId(null); setOpenId(null); setTab('table'); }, [id]);
   const labelIds = s.columns.filter((c) => c.boardId === id && c.type === 'status').flatMap((c) => (c.settings.labels ?? []).map((l) => l.id)).join(',');
@@ -41,8 +46,22 @@ export default function BoardPage({ params }: { params: Promise<{ id: string }> 
   return (
     <>
       <header className="top">
-        <span className="crumb hide-sm">{s.workspaces[0]?.name}</span><span className="crumb hide-sm">/</span><span className="crumbname">{board.name}</span>
+        <span className="crumb hide-sm">{s.workspaces.find((w) => w.id === board.workspaceId)?.name}</span><span className="crumb hide-sm">/</span><span className="crumbname">{board.name}</span>
         <span className="spacer" />
+        {canEdit(s) && s.workspaces.length > 1 && (
+          <Popover label="Board menu" align="right"
+            trigger={({ toggle, ref, open }) => <button ref={ref} className="btn ghost" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label="Board menu"><Icon name="more" /></button>}>
+            {(close) => (
+              <>
+                <div className="menuhead">Move to workspace</div>
+                {s.workspaces.map((w) => (
+                  <button key={w.id} role="menuitemradio" aria-checked={w.id === board.workspaceId} className="opt" disabled={w.id === board.workspaceId}
+                    onClick={() => { store.moveBoard(board.id, w.id); close(); }}>{w.name} {w.id === board.workspaceId && <span className="tick"><Icon name="check" /></span>}</button>
+                ))}
+              </>
+            )}
+          </Popover>
+        )}
         <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('automations')}><Icon name="bell" /> Automate{s.automations.filter((a) => a.boardId === board.id && a.enabled).length > 0 && <span className="ct2 num">{s.automations.filter((a) => a.boardId === board.id && a.enabled).length}</span>}</button>
         <button className="btn" disabled={!canEdit(s)} onClick={() => setDialog('form')}><Icon name="text" /> Form</button>
         <button className="btn" onClick={() => setDialog('share')}><Icon name="share" /> Share</button>

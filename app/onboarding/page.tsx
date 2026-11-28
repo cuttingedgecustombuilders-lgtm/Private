@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from '@/components/Icon';
+import * as store from '@/lib/store';
 import { createBoard, inviteMember, renameWorkspace, type TemplateKind } from '@/lib/store';
 
 const USES: { kind: TemplateKind; title: string; text: string; icon: string }[] = [
@@ -23,7 +24,7 @@ export default function Onboarding() {
 
   const finish = async () => {
     setBusy(true); setErr('');
-    if (ws.trim()) await renameWorkspace(ws);
+    if (ws.trim()) await renameWorkspace(store.workspaceIdNow(), ws);  // only an admin can; a member's name is simply not applied
     const r = await createBoard(board.trim() || 'My first board', 'teal', kind);
     if (!r.ok) { setBusy(false); setErr(r.error); return; }
     for (const e of emails.split(/[\s,;]+/).filter(Boolean)) await inviteMember(e, 'member');

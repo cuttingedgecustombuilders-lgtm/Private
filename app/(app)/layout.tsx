@@ -1,4 +1,4 @@
-import { Sidebar } from '@/components/Sidebar';
+import { AppShell } from '@/components/AppShell';
 import { isDemoMode } from '@/lib/server/env';
 import { requireUser } from '@/lib/server/supabase';
 
@@ -21,9 +21,6 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await ensureAccount();
   return (
-    <div className="app">
-      <Sidebar />
-      <div className="main">{children}</div>
-    </div>
+    <AppShell>{children}</AppShell>
   );
 }

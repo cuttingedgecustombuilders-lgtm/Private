@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from './Icon';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { useStore, createBoard, switchUser } from '@/lib/store';
 
-export function Sidebar() {
+export function Sidebar({ open = false }: { open?: boolean }) {
   const s = useStore();
   const path = usePathname();
   const router = useRouter();
@@ -15,14 +16,14 @@ export function Sidebar() {
   const unread = s.notifications.filter((n) => n.userId === s.currentUserId && !n.readAt).length;
   const cur = (href: string) => (path === href ? 'page' : undefined);
   return (
-    <aside className="side" aria-label="Workspace">
+    <aside id="sidebar" className={`side${open ? ' open' : ''}`} aria-label="Workspace">
       <Link href="/" className="brand"><span className="mark"><i /></span>Weekly Horse</Link>
       <button className="searchbtn" disabled title="Search arrives with the command palette"><Icon name="search" /> Search <kbd>⌘K</kbd></button>
       <nav aria-label="Main">
         <Link href="/" className="nav" aria-current={cur('/')}><Icon name="home" /> Home</Link>
         <Link href="/inbox" className="nav" aria-current={cur('/inbox')}><Icon name="bell" /> Inbox{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}</Link>
         <div className="sec">
-          <span>{s.workspaces[0]?.name ?? 'Boards'}</span>
+          <WorkspaceSwitcher s={s} />
           <button className="btn ghost sm" aria-label="New board" onClick={() => setAdding((a) => !a)}><Icon name="plus" /></button>
         </div>
         {adding && (
@@ -39,7 +40,7 @@ export function Sidebar() {
             {err && <p className="help err" role="alert">{err} <Link href="/settings/billing">See plans</Link></p>}
           </form>
         )}
-        {s.boards.map((b) => (
+        {s.boards.filter((b) => b.workspaceId === s.currentWorkspaceId).map((b) => (
           <Link key={b.id} href={`/boards/${b.id}`} className={`nav tone-${b.tone}`} aria-current={cur(`/boards/${b.id}`)}>
             <span className="dot" /> {b.name}
           </Link>

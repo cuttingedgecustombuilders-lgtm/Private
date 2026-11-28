@@ -14,7 +14,9 @@ export default function Settings() {
   const s = useStore();
   const me = s.users.find((u) => u.id === s.currentUserId);
   const [name, setName] = useState(me?.name ?? '');
-  const [ws, setWs] = useState(s.workspaces[0]?.name ?? '');
+  const cur = s.workspaces.find((w) => w.id === s.currentWorkspaceId) ?? s.workspaces[0];
+  const [ws, setWs] = useState(cur?.name ?? '');
+  const [wsErr, setWsErr] = useState('');
   const [theme, setTheme] = useState<Theme>('system');
   const [saved, setSaved] = useState('');
   useEffect(() => { setName(me?.name ?? ''); }, [me?.name]);
@@ -42,9 +44,9 @@ export default function Settings() {
       <section className="card setcard" aria-labelledby="h-ws">
         <h2 id="h-ws" className="wt">Workspace</h2>
         {isAdmin ? (
-          <form onSubmit={async (e) => { e.preventDefault(); await renameWorkspace(ws); flash('Workspace renamed'); }} className="setrow">
-            <div className="field" style={{ flex: 1 }}><label htmlFor="wn">Workspace name</label><input id="wn" className="inp" value={ws} onChange={(e) => setWs(e.target.value)} /></div>
-            <button className="btn primary" disabled={!ws.trim() || ws.trim() === s.workspaces[0]?.name}>Save</button>
+          <form onSubmit={async (e) => { e.preventDefault(); const r = await renameWorkspace(cur.id, ws); if (!r.ok) { setWsErr(r.error); return; } setWsErr(''); flash('Workspace renamed'); }} className="setrow">
+            <div className="field" style={{ flex: 1 }}><label htmlFor="wn">Workspace name</label><input id="wn" className={`inp${wsErr ? ' err' : ''}`} value={ws} aria-invalid={!!wsErr} onChange={(e) => { setWs(e.target.value); setWsErr(''); }} />{wsErr && <div className="help err" role="alert">{wsErr}</div>}</div>
+            <button className="btn primary" disabled={!ws.trim() || ws.trim() === cur?.name}>Save</button>
           </form>
         ) : <p className="help" style={{ marginTop: 0 }}>Only admins can rename the workspace.</p>}
         <p className="help">{s.members.length} {s.members.length === 1 ? 'person' : 'people'} · {s.boards.length} boards · <b>{plan.name}</b> plan</p>
