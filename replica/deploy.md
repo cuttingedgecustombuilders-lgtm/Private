@@ -37,11 +37,13 @@ This session runs in a temporary container. **The code, tests and every file in 
 
 - [ ] **Separate production Supabase project**, never the dev one. Turn on daily backups (a paid plan; the free tier has none). Run the migration by the deploy, not by hand: link the project once (`npx supabase link --project-ref <ref>`), then run `npx supabase db push` from the deploy step so each release applies new files in `supabase/migrations/`. Do not run `supabase/seed.sql` in production.
 - [ ] **Env vars set in the host** for production, names exactly as in `.env.example`: the three Supabase values (the service role key as a server-only secret), `NEXT_PUBLIC_SITE_URL` set to the real https address, the Stripe secret key, webhook secret and the four price ids, `RESEND_API_KEY` and `EMAIL_FROM`. Live keys go only here, typed by you.
-- [ ] **Stripe live mode:** recreate the two products and four prices from `launch/pricing.md` (live mode has its own copies), add a webhook endpoint at `https://<your-domain>/api/stripe/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed` (and `invoice.upcoming` once the renewal email is wired), paste its signing secret into `STRIPE_WEBHOOK_SECRET`, set the Customer Portal to allow cancelling. Then make **one real purchase on the cheapest plan and refund it**, and check the account's plan changes and returns to Free after cancelling.
-- [ ] **Auth:** in Supabase Auth set the Site URL to the production address and add `https://<your-domain>/auth/callback` to the redirect URLs; turn on "Confirm email". If you enable Google sign-in, add the production domain to the authorised origins and redirect URI in your own Google Cloud project. Basic profile and email scopes need no Google verification.
+- [ ] **Stripe live mode:** recreate the two products and four prices from `launch/pricing.md` (live mode has its own copies), add a webhook endpoint at `https://weeklyhorse.com/api/stripe/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed` (and `invoice.upcoming` once the renewal email is wired), paste its signing secret into `STRIPE_WEBHOOK_SECRET`, set the Customer Portal to allow cancelling. Then make **one real purchase on the cheapest plan and refund it**, and check the account's plan changes and returns to Free after cancelling.
+- [ ] **Auth:** in Supabase Auth set the Site URL to the production address and add `https://weeklyhorse.com/auth/callback` to the redirect URLs; turn on "Confirm email". If you enable Google sign-in, add the production domain to the authorised origins and redirect URI in your own Google Cloud project. Basic profile and email scopes need no Google verification.
 - [ ] **Email:** verify the sending domain in Resend (DNS below), and set Supabase's auth emails to send through it (Auth > SMTP).
 
 ## Host and domain
+
+Chosen domain: **weeklyhorse.com** (decided 2026-11-28, availability not yet checked, not yet bought).
 
 Default host: **Vercel**. Import the GitHub repository so `main` deploys and pull requests get preview URLs; add the env vars above for both Production and Preview (Preview should use the dev Supabase project and Stripe test keys, never live ones). Framework is detected automatically; build command `npm run build`.
 
@@ -53,9 +55,9 @@ After you buy the domain at any registrar (I never buy it):
 | CNAME | `www` | `cname.vercel-dns.com` (or the exact value Vercel shows) |
 | TXT | `@` or as asked | Vercel's verification value, only if it asks |
 | TXT (SPF), CNAME or TXT (DKIM) | as shown | the exact values Resend shows after you add the domain |
-| TXT (DMARC) | `_dmarc` | `v=DMARC1; p=none; rua=mailto:you@<your-domain>` (tighten to `quarantine` once the reports look clean) |
+| TXT (DMARC) | `_dmarc` | `v=DMARC1; p=none; rua=mailto:you@weeklyhorse.com` (tighten to `quarantine` once the reports look clean) |
 
-- [ ] Pick one canonical host (suggest the apex, `<your-domain>`) and redirect `www` to it.
+- [ ] Pick one canonical host (suggest the apex, `weeklyhorse.com`) and redirect `www` to it.
 - [ ] Check HTTPS is valid on both. Vercel issues it automatically.
 - [ ] Set `NEXT_PUBLIC_SITE_URL` to the canonical address, so emails, Stripe return links and sign-in redirects match.
 

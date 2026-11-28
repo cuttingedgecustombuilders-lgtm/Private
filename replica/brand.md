@@ -21,6 +21,8 @@ Cut because: Gallop, Canter and Trot are common words with many existing product
 | Smallboard | descriptive | says "small teams" outright | Clear, but descriptive names are weak trademarks. |
 | Paddock | metaphor | a fenced space for your own | Short and warm. Very common word, probably crowded. |
 
+**Decision (2026-11-28): the domain will be `weeklyhorse.com`.** Not yet checked or bought. The user buys it at a registrar; if it is taken, fall back to `weeklyhorse.app`, `getweeklyhorse.com` or `weekly-horse.com` and update `replica/deploy.md`.
+
 ## 2. The checks (none run yet)
 
 I will not write "available" for something nobody checked. This session can only reach hosts on its allowlist, so no registry, registrar or social site could be queried. A failed lookup from here would prove nothing. Run these yourself, then fill in the result and the date.
