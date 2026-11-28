@@ -171,3 +171,48 @@ test('renewal reminder states the amount and date, links to billing, and escapes
   assert.ok(m.html.includes('cancel') && m.text.includes('cancel'), 'tells people how to cancel');
   assert.ok(!m.html.includes('<b>Acme</b>'), 'name escaped');
 });
+
+// ------------------------------------------------------------------ ordering
+import { reorder, stepTarget } from '../lib/order';
+const L = (...ids: string[]) => ids.map((id, i) => ({ id, position: i + 1 }));
+const apply = (list: { id: string; position: number }[], upd: Map<string, number>) => [...list.filter((x) => !upd.has(x.id)), ...[...upd].map(([id, position]) => ({ id, position }))].sort((a, b) => a.position - b.position).map((x) => x.id);
+
+test('reorder: move to the front, middle and end changes one number', () => {
+  assert.deepEqual(apply(L('a', 'b', 'c', 'd'), reorder(L('a', 'b', 'c', 'd'), 'd', 'a')), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(apply(L('a', 'b', 'c', 'd'), reorder(L('a', 'b', 'c', 'd'), 'a', 'c')), ['b', 'a', 'c', 'd']);
+  assert.deepEqual(apply(L('a', 'b', 'c', 'd'), reorder(L('a', 'b', 'c', 'd'), 'a', null)), ['b', 'c', 'd', 'a']);
+  assert.equal(reorder(L('a', 'b', 'c'), 'a', 'c').size, 1, 'only the moved item gets a new position');
+});
+test('reorder: dropping where it already is changes nothing', () => {
+  assert.equal(reorder(L('a', 'b', 'c'), 'b', 'c').size, 0);       // before the next one = same place
+  assert.equal(reorder(L('a', 'b', 'c'), 'c', null).size, 0);      // last, to the end
+  assert.equal(reorder(L('a', 'b', 'c'), 'a', 'b').size, 0);
+});
+test('reorder: into another list, and into an empty one', () => {
+  assert.deepEqual(apply(L('x', 'y'), reorder(L('x', 'y'), 'new', 'y')), ['x', 'new', 'y']);
+  assert.deepEqual([...reorder([], 'only', null)], [['only', 1]]);
+  assert.deepEqual(apply(L('x', 'y'), reorder(L('x', 'y'), 'new', null)), ['x', 'y', 'new']);
+});
+test('reorder: an unknown target puts the item last instead of losing it', () => {
+  assert.deepEqual(apply(L('a', 'b'), reorder(L('a', 'b'), 'a', 'ghost')), ['b', 'a']);
+});
+test('reorder: squeezing 200 items into the same gap keeps the order and renumbers when room runs out', () => {
+  let list = L('first', 'last');
+  for (let i = 0; i < 200; i++) {
+    const id = `n${i}`; const upd = reorder(list, id, 'last');          // always just before 'last'
+    list = [...list.filter((x) => !upd.has(x.id)), ...[...upd].map(([k, position]) => ({ id: k, position }))];
+  }
+  const ids = [...list].sort((a, b) => a.position - b.position).map((x) => x.id);
+  assert.equal(ids[0], 'first'); assert.equal(ids[ids.length - 1], 'last'); assert.equal(ids.length, 202);
+  assert.deepEqual(ids.slice(1, -1), Array.from({ length: 200 }, (_, i) => `n${i}`), 'each new item sits after the previous one');
+  assert.equal(new Set(list.map((x) => x.position)).size, 202, 'no two items share a position');
+});
+test('stepTarget: one step up and down, and the edges', () => {
+  const l = L('a', 'b', 'c');
+  assert.equal(stepTarget(l, 'b', -1), 'a');
+  assert.equal(stepTarget(l, 'a', -1), undefined);
+  assert.equal(stepTarget(l, 'a', 1), 'c');            // drop before c = after b
+  assert.equal(stepTarget(l, 'b', 1), null);           // last place = the end
+  assert.equal(stepTarget(l, 'c', 1), undefined);
+  assert.equal(stepTarget(l, 'zzz', 1), undefined);
+});

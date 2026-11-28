@@ -4,7 +4,7 @@ Create workspace,workspaces,must,yes,partial,first workspace renamable in settin
 Create board,boards,must,yes,yes,blank and three templates; Free plan limit of 3 boards enforced with an upgrade path; Backend pass: the 3-board Free limit is also enforced by a database trigger
 Groups with colour and collapse,boards,must,yes,yes,colour is automatic; no colour picker yet
 Items with inline rename,boards,must,yes,yes,
-Add/rename/delete/reorder columns,columns,must,yes,partial,"add, rename, delete done; reorder missing"
+Add/rename/delete/reorder columns,columns,must,yes,yes,"add, rename, delete and reorder (drag or Move left/right); every group's table follows"
 Status column with custom labels,columns,must,yes,partial,status works with 3-5 preset labels; label editor missing
 People column,columns,must,yes,yes,multi-select popover
 Date column,columns,must,yes,yes,native date input; overdue and today styling
@@ -16,7 +16,7 @@ Files column,columns,should,yes,no,
 Link/email/phone/rating columns,columns,could,yes,no,
 Formula column,columns,could,yes,no,
 Connect boards and mirror columns,columns,could,yes,no,hard: cross-board data
-Drag to reorder items and groups,boards,must,yes,no,kanban drag changes status only
+Drag to reorder items and groups,boards,must,yes,yes,"Drag handles on rows, groups and columns; items also move between groups and onto collapsed or empty groups; keyboard route through the menus (Move up/down, Move to group, Move left/right); off while a sort or filter is on, with the reason shown"
 Filter sort and group-by,boards,must,yes,partial,"filter by status and person, search, sort by any column; group-by missing; not saved per board"
 Item detail panel with updates feed,items,must,yes,yes,"drawer with all fields, updates feed, activity tab; no rich text or files"
 @mentions and notifications,collaboration,should,yes,yes,"@Name in updates is parsed and highlighted; mentions, assignments and automations notify; inbox with unread state and deep link; no email or push"

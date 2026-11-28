@@ -67,3 +67,20 @@ Earlier, fixed before this pass (already in `build-log.md`): action-only pages o
 - Real screen reader pass (VoiceOver, NVDA) has not been done; axe only covers the machine-checkable rules.
 - Slow network and offline behaviour: nothing is fetched yet (fake data layer), so these apply only after the backend pass.
 - Emails, real OAuth, card payments, and daylight-saving date edges need the backend pass first.
+
+## Found and fixed while building drag to reorder (2026-11-28)
+
+Both were caught by the existing tests the moment the new handle went in, before anything shipped.
+
+### BUG-008: Column header content overflowed narrow columns
+- Severity: S3
+- Screen: S05
+- Actual: with the new drag handle, the Date, Owner and Budget headers (120 to 130px wide) were wider than their cells, so the column menu button was pushed under the next column and could not be clicked, most visibly on a column added at the far right.
+- Evidence: failing test F03-H1 ("`<th>` intercepts pointer events").
+- Status: fixed. The handle now sits on top of the type icon instead of beside it, and long titles are cut with an ellipsis, so header width no longer depends on the title.
+
+### BUG-009: The type icon covered the column drag handle
+- Severity: S2 (the handle could not be grabbed with the mouse)
+- Screen: S05
+- Evidence: failing test F14-H8 ("`<svg>` intercepts pointer events").
+- Status: fixed (icon ignores the pointer, handle is above it).

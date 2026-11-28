@@ -53,6 +53,7 @@ The functions in `lib/store.ts` become calls to the database. They already have 
 | store function | becomes |
 | --- | --- |
 | `createBoard` | insert into `boards` (the trigger enforces the Free limit; map the `board_limit` error to the upgrade message) |
+| `moveItem`, `moveGroup`, `moveColumn` | update `position` (and `group_id` for an item) on `items`, `groups`, `columns`; `lib/order.ts` computes the new number and works unchanged. Reorder in one transaction when it renumbers. |
 | `createGroup`, `updateGroup`, `createItem`, `renameItem`, `archiveItem`, `createColumn`, `renameColumn`, `deleteColumn` | insert, update or delete on the same-named table |
 | `setCell` | upsert into `cell_values` (`value` as JSON; the trigger fills the typed columns, the board and the editor) |
 | `addUpdate`, `deleteUpdate` | insert or delete on `updates` (mention notifications are created by a trigger) |

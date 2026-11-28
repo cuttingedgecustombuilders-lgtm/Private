@@ -374,3 +374,28 @@ table.bt{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed
 .sitefoot{display:flex;justify-content:space-between;gap:var(--space-5);padding:var(--space-6) var(--space-7);border-top:1px solid var(--color-border);color:var(--color-text-muted);font-size:var(--text-sm-size)}
 .sitefoot nav{display:flex;gap:var(--space-5)}
 @media (max-width:700px){.sitehead,.sitefoot{padding-left:var(--space-5);padding-right:var(--space-5)}.site main{padding:0 var(--space-5)}.hero h1{font-size:var(--text-xl-size);line-height:var(--text-xl-line)}.band{padding-left:var(--space-5)!important;padding-right:var(--space-5)!important}.sitenav{gap:var(--space-4)}.sitenav a:first-child{display:none}}
+
+/* drag to reorder */
+.grip{border:0;background:none;color:var(--color-text-subtle);padding:var(--space-1);border-radius:var(--radius-sm);cursor:grab;display:inline-grid;place-items:center;flex:none;opacity:0;transition:opacity var(--motion-fast)}
+.grip:active{cursor:grabbing}
+.grip[aria-disabled=true]{cursor:not-allowed}
+.grip:hover{color:var(--color-text);background:var(--color-surface-hover)}
+.bt tr:hover .grip,.grp:hover .grip,.bt th:hover .grip,.grip:focus-visible{opacity:1}
+@media (hover:none){.grip{opacity:1}}
+tr.dragging,th.dragging,section.dragging{opacity:.45}
+tr.drop-before td{box-shadow:inset 0 2px 0 var(--color-accent)}
+tr.drop-after td{box-shadow:inset 0 -2px 0 var(--color-accent)}
+th.drop-before{box-shadow:inset 2px 0 0 var(--color-accent)}
+th.drop-after{box-shadow:inset -2px 0 0 var(--color-accent)}
+section.card.drop-before{box-shadow:0 -3px 0 var(--color-accent)}
+section.card.drop-after{box-shadow:0 3px 0 var(--color-accent)}
+section.card.drop-into{box-shadow:0 0 0 2px var(--color-accent)}
+.opt:disabled{opacity:.45;cursor:not-allowed}
+/* the column grip sits on top of the type icon (which fades while the grip shows), so the header needs no extra width */
+.bt th{position:relative}
+.bt th .hd{min-width:0}
+.bt th .hd > span:not(.sr-only){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt th .hd > button{flex:none}
+.bt th .hd > svg.i{pointer-events:none}
+.bt th .hd .grip{z-index:1;position:absolute;left:var(--space-4);top:50%;transform:translateY(-50%);margin:0;padding:0}
+.bt th:hover .hd > svg.i,.bt th:focus-within .hd > svg.i{opacity:0}

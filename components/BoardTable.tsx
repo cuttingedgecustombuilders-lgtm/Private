@@ -6,6 +6,7 @@ import { DateCell, TimelineCell, NameCell, NumberCell, PeopleCell, StatusCell, T
 import * as store from '@/lib/store';
 import { canEdit } from '@/lib/store';
 import { applyView, activeFilterCount, type ViewSettings } from '@/lib/view';
+import { stepTarget } from '@/lib/order';
 import type { CellValue, Column, ColumnType, Group, Item, State } from '@/lib/types';
 
 const TYPES: { type: ColumnType; label: string; icon: string }[] = [
@@ -40,6 +41,26 @@ export function Cell({ col, item, s }: { col: Column; item: Item; s: State }) {
   }
 }
 
+// Drag and drop state shared by the whole board. The keyboard route (the menus) uses the same store calls.
+type Drag = { kind: 'item' | 'group' | 'column'; id: string } | null;
+type Hint = { kind: 'item' | 'group' | 'column'; id: string; where: 'before' | 'after' } | { kind: 'item-end'; id: string } | null;
+interface Dnd {
+  drag: Drag; setDrag: (d: Drag) => void;
+  hint: Hint; setHint: (h: Hint) => void;
+  canReorderItems: boolean;          // false while a sort or filter is on: the visible order is not the real order
+  announce: (m: string) => void;
+}
+const REASON = 'Clear the sort and filters to reorder items';
+const sameHint = (a: Hint, b: Hint) => JSON.stringify(a) === JSON.stringify(b);
+function startDrag(e: React.DragEvent, d: NonNullable<Drag>, dnd: Dnd, preview: string) {
+  e.dataTransfer.setData('text/plain', d.id);
+  e.dataTransfer.effectAllowed = 'move';
+  const el = (e.currentTarget as HTMLElement).closest(preview);
+  if (el) e.dataTransfer.setDragImage(el, 16, 16);
+  dnd.setDrag(d);
+}
+const endDrag = (dnd: Dnd) => { dnd.setDrag(null); dnd.setHint(null); };
+
 function AddItemRow({ boardId, groupId, span, ro }: { boardId: string; groupId: string; span: number; ro: boolean }) {
   const [v, setV] = useState('');
   const busy = useRef(false);
@@ -57,12 +78,33 @@ function AddItemRow({ boardId, groupId, span, ro }: { boardId: string; groupId: 
   );
 }
 
-function ColumnHeader({ col, ro }: { col: Column; ro: boolean }) {
+function ColumnHeader({ col, cols, ro, dnd }: { col: Column; cols: Column[]; ro: boolean; dnd: Dnd }) {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(col.title);
   return (
-    <th scope="col">
+    <th scope="col"
+      className={`${dnd.hint?.kind === 'column' && dnd.hint.id === col.id ? `drop-${dnd.hint.where}` : ''}${dnd.drag?.kind === 'column' && dnd.drag.id === col.id ? ' dragging' : ''}`}
+      onDragOver={(e) => {
+        if (dnd.drag?.kind !== 'column' || dnd.drag.id === col.id) return;
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        const h: Hint = { kind: 'column', id: col.id, where: e.clientX < r.left + r.width / 2 ? 'before' : 'after' };
+        if (!sameHint(h, dnd.hint)) dnd.setHint(h);
+      }}
+      onDrop={(e) => {
+        if (dnd.drag?.kind !== 'column') return;
+        e.preventDefault();
+        const where = dnd.hint?.kind === 'column' && dnd.hint.id === col.id ? dnd.hint.where : 'before';
+        const idx = cols.findIndex((c) => c.id === col.id);
+        const before = where === 'before' ? col.id : (cols[idx + 1]?.id ?? null);
+        const moving = cols.find((c) => c.id === dnd.drag!.id);
+        store.moveColumn(dnd.drag.id, before);
+        if (moving) dnd.announce(`Moved column ${moving.title}`);
+        endDrag(dnd);
+      }}>
       <div className="hd">
+        {!ro && <button className="grip" draggable aria-label={`Drag to reorder column ${col.title}`} title="Drag to reorder"
+          onDragStart={(e) => startDrag(e, { kind: 'column', id: col.id }, dnd, 'th')} onDragEnd={() => endDrag(dnd)}><Icon name="grip" /></button>}
         <Icon name={iconFor(col.type)} />
         {renaming ? (
           <input className="cellinp" autoFocus value={draft} aria-label="Column name" onChange={(e) => setDraft(e.target.value)}
@@ -76,6 +118,10 @@ function ColumnHeader({ col, ro }: { col: Column; ro: boolean }) {
           {(close) => (
             <>
               <button role="menuitem" className="opt" onClick={() => { setDraft(col.title); setRenaming(true); close(); }}>Rename</button>
+              <button role="menuitem" className="opt" disabled={stepTarget(cols, col.id, -1) === undefined}
+                onClick={() => { store.moveColumn(col.id, stepTarget(cols, col.id, -1) ?? null); dnd.announce(`Moved column ${col.title} left`); close(); }}>Move left</button>
+              <button role="menuitem" className="opt" disabled={stepTarget(cols, col.id, 1) === undefined}
+                onClick={() => { store.moveColumn(col.id, stepTarget(cols, col.id, 1) ?? null); dnd.announce(`Moved column ${col.title} right`); close(); }}>Move right</button>
               <button role="menuitem" className="opt" onClick={() => { store.deleteColumn(col.id); close(); }}><Icon name="trash" /> Delete column</button>
             </>
           )}
@@ -85,16 +131,47 @@ function ColumnHeader({ col, ro }: { col: Column; ro: boolean }) {
   );
 }
 
-function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; cols: Column[]; s: State; boardId: string; view: ViewSettings; onOpen: (id: string) => void }) {
+function GroupBlock({ group, groups, cols, s, boardId, view, onOpen, dnd }: { group: Group; groups: Group[]; cols: Column[]; s: State; boardId: string; view: ViewSettings; onOpen: (id: string) => void; dnd: Dnd }) {
   const all = s.items.filter((i) => i.groupId === group.id);
   const items = applyView(all, s, cols, view);
+  const ordered = [...all].sort((a, b) => a.position - b.position);
   const filtered = activeFilterCount(view) > 0;
   const ro = !canEdit(s);
   const [draft, setDraft] = useState<string | null>(null);
   const span = cols.length + 2;
   return (
-    <section className={`card tone-${group.tone}`} aria-label={group.title}>
+    <section className={`card tone-${group.tone}${dnd.hint?.kind === 'group' && dnd.hint.id === group.id ? ` drop-${dnd.hint.where}` : ''}${dnd.hint?.kind === 'item-end' && dnd.hint.id === group.id ? ' drop-into' : ''}${dnd.drag?.kind === 'group' && dnd.drag.id === group.id ? ' dragging' : ''}`} aria-label={group.title}
+      onDragOver={(e) => {
+        if (dnd.drag?.kind === 'group' && dnd.drag.id !== group.id) {
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          const h: Hint = { kind: 'group', id: group.id, where: e.clientY < r.top + r.height / 2 ? 'before' : 'after' };
+          if (!sameHint(h, dnd.hint)) dnd.setHint(h);
+        } else if (dnd.drag?.kind === 'item' && dnd.canReorderItems) {
+          e.preventDefault();                                       // a row handler may already have set a more exact hint
+          if (dnd.hint?.kind !== 'item' && !(dnd.hint?.kind === 'item-end' && dnd.hint.id === group.id)) dnd.setHint({ kind: 'item-end', id: group.id });
+        }
+      }}
+      onDrop={(e) => {
+        if (dnd.drag?.kind === 'group') {
+          e.preventDefault();
+          const where = dnd.hint?.kind === 'group' && dnd.hint.id === group.id ? dnd.hint.where : 'before';
+          const idx = groups.findIndex((g) => g.id === group.id);
+          const moving = groups.find((g) => g.id === dnd.drag!.id);
+          store.moveGroup(dnd.drag.id, where === 'before' ? group.id : (groups[idx + 1]?.id ?? null));
+          if (moving) dnd.announce(`Moved group ${moving.title}`);
+          endDrag(dnd);
+        } else if (dnd.drag?.kind === 'item' && dnd.canReorderItems) {
+          e.preventDefault();                                       // dropped on the header, a gap, or an empty or collapsed group: add at the end
+          const it = s.items.find((i) => i.id === dnd.drag!.id);
+          store.moveItem(dnd.drag.id, group.id, null);
+          if (it) dnd.announce(`Moved ${it.name} to ${group.title}`);
+          endDrag(dnd);
+        }
+      }}>
       <div className="grp">
+        {!ro && <button className="grip" draggable aria-label={`Drag to reorder group ${group.title}`} title="Drag to reorder"
+          onDragStart={(e) => startDrag(e, { kind: 'group', id: group.id }, dnd, 'section')} onDragEnd={() => endDrag(dnd)}><Icon name="grip" /></button>}
         <button className="chev" aria-expanded={!group.collapsed} aria-label={`${group.collapsed ? 'Expand' : 'Collapse'} ${group.title}`}
           onClick={() => store.updateGroup(group.id, { collapsed: !group.collapsed })}><Icon name="chev" /></button>
         <span className="dot" />
@@ -106,13 +183,26 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setDraft(null); }} />
         )}
         <span className="ct">{filtered ? `${items.length} of ${all.length}` : items.length}</span>
+        {!ro && <Popover label={`${group.title} group menu`}
+          trigger={({ toggle, ref, open }) => (
+            <button ref={ref} className="btn ghost sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`${group.title} group menu`}><Icon name="more" /></button>
+          )}>
+          {(close) => (
+            <>
+              <button role="menuitem" className="opt" disabled={stepTarget(groups, group.id, -1) === undefined}
+                onClick={() => { store.moveGroup(group.id, stepTarget(groups, group.id, -1) ?? null); dnd.announce(`Moved group ${group.title} up`); close(); }}>Move up</button>
+              <button role="menuitem" className="opt" disabled={stepTarget(groups, group.id, 1) === undefined}
+                onClick={() => { store.moveGroup(group.id, stepTarget(groups, group.id, 1) ?? null); dnd.announce(`Moved group ${group.title} down`); close(); }}>Move down</button>
+            </>
+          )}
+        </Popover>}
       </div>
       {!group.collapsed && (
         <div className="tscroll" tabIndex={0} role="region" aria-label={`${group.title} table, scrollable`}>
         <table className="bt" aria-label={group.title} style={{ minWidth: NAME_MIN + MORE_W + cols.reduce((n, c) => n + COL_W[c.type], 0) }}>
           <colgroup><col />{cols.map((c) => <col key={c.id} style={{ width: COL_W[c.type] }} />)}<col style={{ width: MORE_W }} /></colgroup>
           <thead>
-            <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} ro={ro} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
+            <tr><th scope="col">Item</th>{cols.map((c) => <ColumnHeader key={c.id} col={c} cols={cols} ro={ro} dnd={dnd} />)}<th scope="col"><span className="sr-only">Row actions</span></th></tr>
           </thead>
           <tbody>
             {items.length === 0 && (
@@ -121,8 +211,29 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
               </td></tr>
             )}
             {items.map((item) => (
-              <tr key={item.id}>
-                <td className="name"><div className="nm"><NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} ro={ro} />
+              <tr key={item.id}
+                className={`${dnd.hint?.kind === 'item' && dnd.hint.id === item.id ? `drop-${dnd.hint.where}` : ''}${dnd.drag?.kind === 'item' && dnd.drag.id === item.id ? ' dragging' : ''}`}
+                onDragOver={(e) => {
+                  if (dnd.drag?.kind !== 'item' || !dnd.canReorderItems || dnd.drag.id === item.id) return;
+                  e.preventDefault(); e.stopPropagation();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const h: Hint = { kind: 'item', id: item.id, where: e.clientY < r.top + r.height / 2 ? 'before' : 'after' };
+                  if (!sameHint(h, dnd.hint)) dnd.setHint(h);
+                }}
+                onDrop={(e) => {
+                  if (dnd.drag?.kind !== 'item' || !dnd.canReorderItems) return;
+                  e.preventDefault(); e.stopPropagation();
+                  const where = dnd.hint?.kind === 'item' && dnd.hint.id === item.id ? dnd.hint.where : 'before';
+                  const idx = ordered.findIndex((i) => i.id === item.id);
+                  const moving = s.items.find((i) => i.id === dnd.drag!.id);
+                  store.moveItem(dnd.drag.id, group.id, where === 'before' ? item.id : (ordered[idx + 1]?.id ?? null));
+                  if (moving) dnd.announce(moving.groupId === group.id ? `Moved ${moving.name}` : `Moved ${moving.name} to ${group.title}`);
+                  endDrag(dnd);
+                }}>
+                <td className="name"><div className="nm">
+                  {!ro && <button className="grip" draggable={dnd.canReorderItems} aria-disabled={!dnd.canReorderItems} aria-label={`Drag to reorder ${item.name}`} title={dnd.canReorderItems ? 'Drag to reorder' : REASON}
+                    onDragStart={(e) => { if (!dnd.canReorderItems) { e.preventDefault(); return; } startDrag(e, { kind: 'item', id: item.id }, dnd, 'tr'); }} onDragEnd={() => endDrag(dnd)}><Icon name="grip" /></button>}
+                  <NameCell value={item.name} onSave={(v) => store.renameItem(item.id, v)} ro={ro} />
                   <button className="openbtn" onClick={() => onOpen(item.id)} aria-label={`Open ${item.name}`}>Open</button></div></td>
                 {cols.map((c) => <td key={c.id} className={c.type === 'numbers' ? 'right' : undefined}><Cell col={c} item={item} s={s} /></td>)}
                 <td>
@@ -130,7 +241,24 @@ function GroupBlock({ group, cols, s, boardId, view, onOpen }: { group: Group; c
                     trigger={({ toggle, ref, open }) => (
                       <button ref={ref} className="btn ghost sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`Actions for ${item.name}`}><Icon name="more" /></button>
                     )}>
-                    {(close) => <button role="menuitem" className="opt" onClick={() => { store.archiveItem(item.id); close(); }}><Icon name="trash" /> Delete item</button>}
+                    {(close) => {
+                      const up = stepTarget(ordered, item.id, -1), down = stepTarget(ordered, item.id, 1);
+                      const can = dnd.canReorderItems;
+                      return (
+                        <>
+                          <button role="menuitem" className="opt" disabled={!can || up === undefined} title={can ? undefined : REASON}
+                            onClick={() => { store.moveItem(item.id, group.id, up ?? null); dnd.announce(`Moved ${item.name} up`); close(); }}>Move up</button>
+                          <button role="menuitem" className="opt" disabled={!can || down === undefined} title={can ? undefined : REASON}
+                            onClick={() => { store.moveItem(item.id, group.id, down ?? null); dnd.announce(`Moved ${item.name} down`); close(); }}>Move down</button>
+                          {can && groups.filter((g) => g.id !== group.id).length > 0 && <div className="menuhead">Move to group</div>}
+                          {can && groups.filter((g) => g.id !== group.id).map((g) => (
+                            <button key={g.id} role="menuitem" className="opt" onClick={() => { store.moveItem(item.id, g.id, null); dnd.announce(`Moved ${item.name} to ${g.title}`); close(); }}>{g.title}</button>
+                          ))}
+                          {!can && <div className="menuhead">{REASON}</div>}
+                          <button role="menuitem" className="opt" onClick={() => { store.archiveItem(item.id); close(); }}><Icon name="trash" /> Delete item</button>
+                        </>
+                      );
+                    }}
                   </Popover>}
                 </td>
               </tr>
@@ -149,6 +277,10 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
   const cols = useMemo(() => s.columns.filter((c) => c.boardId === boardId).sort((a, b) => a.position - b.position), [s.columns, boardId]);
   const [newGroup, setNewGroup] = useState('');
   const ro = !canEdit(s);
+  const [drag, setDrag] = useState<Drag>(null);
+  const [hint, setHint] = useState<Hint>(null);
+  const [msg, setMsg] = useState('');
+  const dnd: Dnd = { drag, setDrag, hint, setHint, announce: setMsg, canReorderItems: !view.sortColId && activeFilterCount(view) === 0 };
   return (
     <>
       <div className="toolbar">
@@ -171,13 +303,14 @@ export function BoardTable({ boardId, s, view, onOpen, tools }: { boardId: strin
         </Popover>}
       </div>
       <div className="boardwrap">
+        <div className="sr-only" role="status" aria-live="polite">{msg}</div>
         {groups.length === 0 && (
           <div className="empty card">
             <h2>No groups yet</h2>
             <p>Add a group, then drop your first item in it.</p>
           </div>
         )}
-        {groups.map((g) => <GroupBlock key={g.id} group={g} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} />)}
+        {groups.map((g) => <GroupBlock key={g.id} group={g} groups={groups} cols={cols} s={s} boardId={boardId} view={view} onOpen={onOpen} dnd={dnd} />)}
         <form onSubmit={async (e) => { e.preventDefault(); if (newGroup.trim()) { await store.createGroup(boardId, newGroup.trim()); setNewGroup(''); } }}
           style={{ display: 'flex', gap: 'var(--space-3)', maxWidth: 420 }}>
           <label className="sr-only" htmlFor="new-group">New group name</label>

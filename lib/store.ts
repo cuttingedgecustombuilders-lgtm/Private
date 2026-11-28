@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { seed } from './seed';
 import { PLAN_INFO } from './plans';
+import { reorder } from './order';
 import type { FormConfig, Plan, Action, Automation, Board, CellValue, Member, Notification, Role, Trigger, Column, ColumnType, Group, Item, State, Tone, Update } from './types';
 
 const KEY = 'weekly-horse:v2';
@@ -113,6 +114,38 @@ async function insertItem(boardId: string, groupId: string, name: string): Promi
   state = { ...state, items: [...state.items, item] };
   fire(boardId, item.id, { type: 'item_created' }, 0);
   emit(); await wait(); return item;
+}
+// ---- reordering (drag and keyboard both end up here) ----
+export async function moveItem(itemId: string, groupId: string, beforeId: string | null) {
+  if (!editable()) return;
+  const item = state.items.find((i) => i.id === itemId);
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!item || !group || group.boardId !== item.boardId || itemId === beforeId) return;
+  const upd = reorder(state.items.filter((i) => i.groupId === groupId), itemId, beforeId);
+  const changed = item.groupId !== groupId;
+  if (!upd.size && !changed) return;
+  state = { ...state,
+    items: state.items.map((i) => (i.id === itemId ? { ...i, groupId, position: upd.get(i.id) ?? i.position } : upd.has(i.id) ? { ...i, position: upd.get(i.id)! } : i)),
+    activity: changed ? [...state.activity, log(itemId, `moved this item to "${group.title}"`)] : state.activity };
+  emit(); await wait();
+}
+export async function moveGroup(groupId: string, beforeId: string | null) {
+  if (!editable()) return;
+  const g = state.groups.find((x) => x.id === groupId);
+  if (!g || groupId === beforeId) return;
+  const upd = reorder(state.groups.filter((x) => x.boardId === g.boardId), groupId, beforeId);
+  if (!upd.size) return;
+  state = { ...state, groups: state.groups.map((x) => (upd.has(x.id) ? { ...x, position: upd.get(x.id)! } : x)) };
+  emit(); await wait();
+}
+export async function moveColumn(columnId: string, beforeId: string | null) {
+  if (!editable()) return;
+  const c = state.columns.find((x) => x.id === columnId);
+  if (!c || columnId === beforeId) return;
+  const upd = reorder(state.columns.filter((x) => x.boardId === c.boardId), columnId, beforeId);
+  if (!upd.size) return;
+  state = { ...state, columns: state.columns.map((x) => (upd.has(x.id) ? { ...x, position: upd.get(x.id)! } : x)) };
+  emit(); await wait();
 }
 export async function renameItem(id: string, name: string) {
   if (!editable()) return;

@@ -20,6 +20,7 @@ const P: Record<string, string> = {
   hash: 'M5 9h14M5 15h14M10 3 8 21M16 3l-2 18',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   text: 'M4 7V5h16v2M12 5v14M9 19h6',
+  grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 };
 export function Icon({ name }: { name: keyof typeof P | string }) {
