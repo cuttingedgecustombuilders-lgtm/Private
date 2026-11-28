@@ -13,8 +13,8 @@ const schema = z.object({
   STRIPE_PRICE_BASIC_MONTHLY: z.string().startsWith('price_'),
   STRIPE_PRICE_STANDARD_ANNUAL: z.string().startsWith('price_'),
   STRIPE_PRICE_STANDARD_MONTHLY: z.string().startsWith('price_'),
-  STRIPE_PRICE_PRO_ANNUAL: z.string().startsWith('price_'),
-  STRIPE_PRICE_PRO_MONTHLY: z.string().startsWith('price_'),
+  STRIPE_PRICE_PRO_ANNUAL: z.string().startsWith('price_').optional(),     // Studio is not on sale at launch
+  STRIPE_PRICE_PRO_MONTHLY: z.string().startsWith('price_').optional(),
   RESEND_API_KEY: z.string().startsWith('re_'),
   EMAIL_FROM: z.string().min(5),                           // e.g. "Weekly Horse <hello@yourdomain.com>"
 });

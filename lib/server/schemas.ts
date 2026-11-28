@@ -7,7 +7,7 @@ export const roleSchema = z.enum(['admin', 'member', 'viewer', 'guest']);
 export const inviteBody = z.object({ accountId: z.string().uuid(), email: emailSchema, role: roleSchema });
 export const checkoutBody = z.object({
   accountId: z.string().uuid(),
-  plan: z.enum(['basic', 'standard', 'pro']),
+  plan: z.enum(['basic', 'standard']),   // the plans on sale; Studio is off until switched on
   period: z.enum(['annual', 'monthly']),
   seats: z.number().int().min(1).max(500),
 });

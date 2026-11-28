@@ -1,0 +1,27 @@
+{
+  "avoid": [
+    "monday.com",
+    "mondaycom",
+    "monday_com",
+    "Monday.com Ltd",
+    "Asana",
+    "Trello",
+    "ClickUp",
+    "Notion",
+    "Airtable"
+  ],
+  "_note": "DRAFT for a future native app. No iOS or Android app exists yet; Weekly Horse is a web app today. See launch-plan.md before submitting anything.",
+  "app_store": {
+    "name": "Weekly Horse: Team Boards",
+    "subtitle": "Plan work, pay for who edits",
+    "promotional_text": "Start with one seat and see the full price before you pay. Viewers and guests never take a seat, and you can cancel in one step.",
+    "description": "Weekly Horse is a work board for small teams and one-person businesses.\n\nMake a board, add the work and the people, and look at it the way that suits you: as a table, as lanes, on a calendar or on a timeline.\n\nWhat is different:\n- One seat is fine. There is no minimum number of seats.\n- You see the full price before you pay.\n- Viewers and guests are free.\n- Cancel in one step, from your phone or any device. Your boards stay.\n- The same full product on your phone, tablet and laptop.\n- We only email you about your work.\n\nWhat you get:\n- Table, board, calendar and timeline views\n- Status, people, date, timeline, number and text columns\n- Updates and @mentions on every item, with an inbox\n- Automations, so a status change can tell the right person\n- A form anyone can fill in, with answers landing on your board\n- A dashboard across all your boards\n- Light and dark themes\n\nThe Free plan has 3 boards. Starter is $8 per seat a month and Team is $14, both billed yearly.",
+    "keywords": "project,tasks,kanban,calendar,timeline,planner,workflow,freelancer,small business,organizer",
+    "whats_new": "First release."
+  },
+  "google_play": {
+    "title": "Weekly Horse: Team Boards",
+    "short_description": "Plan work for one person or ten. Pay only for who edits.",
+    "full_description": "Weekly Horse is a work board for small teams and one-person businesses.\n\nMake a board, add the work and the people, and look at it as a table, as lanes, on a calendar or on a timeline.\n\nWhat is different:\n- One seat is fine. There is no minimum number of seats.\n- You see the full price before you pay.\n- Viewers and guests are free.\n- Cancel in one step, from any device. Your boards stay.\n- The same full product on your phone, tablet and laptop.\n- We only email you about your work.\n\nWhat you get:\n- Table, board, calendar and timeline views\n- Updates and @mentions on every item, with an inbox\n- Automations, so a status change can tell the right person\n- A form anyone can fill in, with answers landing on your board\n- A dashboard across all your boards\n- Light and dark themes\n\nThe Free plan has 3 boards. Starter is $8 per seat a month and Team is $14, both billed yearly."
+  }
+}

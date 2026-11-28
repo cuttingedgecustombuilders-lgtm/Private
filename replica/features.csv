@@ -39,9 +39,11 @@ SSO and enterprise audit,admin,could,yes,skip,enterprise governance deferred
 AI columns and assistant,ai,could,yes,skip,out of scope
 CRM and dev products,products,could,yes,skip,separate products
 "Seats from 1 with no minimum, total price shown before paying",billing,must,no,partial,Entrepreneur fix 1: 8 App Store reviews. The demo billing screen already allows any seat count at least the people present; live checkout pending
-Cancel the plan from any device in one click,billing,must,no,no,"Entrepreneur fix 2: 11 App Store reviews, all 1 star, rising. Stripe portal link planned; no in-app cancel button yet"
+Cancel the plan from any device in one click,billing,must,no,partial,"Entrepreneur fix 2: 11 App Store reviews, all 1 star, rising. Stripe portal link planned; Cancel plan button with one confirmation built for the demo and tested; live cancel not wired to Stripe yet"
 No marketing email unless asked for; unsubscribe that works,notifications,must,no,no,Entrepreneur fix 3: email reviews. Needs preference page and list-unsubscribe header
 Same features on phone and tablet (responsive and installable web app),platform,must,no,partial,"Entrepreneur fix 4: 12 explicit, up to 52 by pattern. Layout works at 390px; board table is dense on a phone and the app is not yet installable"
 "Visible saved state, automatic retry and offline queue",reliability,should,no,no,"Entrepreneur fix 5: 54 bug, 24 slow, 9 lost-work reviews"
 "Help text that matches the current screens, with a reply path",support,should,no,no,Entrepreneur fix 6: 23 reviews. Mostly operations
 My Work view across all boards,navigation,should,no,no,"Entrepreneur fix 7: thin, 1 review"
+Export a board to CSV,boards,should,no,no,Launch plan blocker: trust. Not built; the landing page says nothing about export until it is
+Viewers and guests do not take a paid seat,billing,must,no,partial,Launch pricing: the seat floor counts only people who edit (billing screen and checkout route); live Stripe untested

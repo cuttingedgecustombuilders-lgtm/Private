@@ -16,8 +16,9 @@ export async function POST(req: Request) {
   const { sb, user } = auth;
   const role = await sb.from('memberships').select('role').eq('account_id', accountId).eq('user_id', user.id).maybeSingle();
   if (role.data?.role !== 'admin') return NextResponse.json({ error: 'only admins can change the plan' }, { status: 403 });
-  const people = await sb.from('memberships').select('id', { count: 'exact', head: true }).eq('account_id', accountId);
-  if ((people.count ?? 0) > seats) return NextResponse.json({ error: `you need at least ${people.count} seats for the people already here` }, { status: 422 });
+  // viewers and guests do not take a seat
+  const people = await sb.from('memberships').select('id', { count: 'exact', head: true }).eq('account_id', accountId).in('role', ['admin', 'member']);
+  if ((people.count ?? 0) > seats) return NextResponse.json({ error: `you need at least ${people.count} seats for the people who edit` }, { status: 422 });
   const acc = await sb.from('accounts').select('stripe_customer_id').eq('id', accountId).single();
   const url = await createCheckoutUrl({ accountId, email: user.email!, plan, period, seats, customerId: acc.data?.stripe_customer_id ?? null });
   return NextResponse.json({ url });

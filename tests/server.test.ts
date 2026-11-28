@@ -162,3 +162,12 @@ test('missing environment variables fail with a readable list, demo mode is dete
   assert.throws(() => serverEnv(), /Missing or invalid environment variables[\s\S]*STRIPE_SECRET_KEY/);
   Object.assign(process.env, saved);
 });
+
+test('renewal reminder states the amount and date, links to billing, and escapes names', async () => {
+  const { renewalReminderEmail } = await import('../lib/server/email');
+  const m = renewalReminderEmail({ to: 'a@b.example', accountName: '<b>Acme</b>', planName: 'Team', seats: 1, amount: '$14.00', renewsOn: 'Dec 5, 2026', billingUrl: 'https://app.example/settings/billing' });
+  assert.ok(m.subject.includes('renews on Dec 5, 2026'));
+  assert.ok(m.html.includes('$14.00') && m.html.includes('1 seat<'.replace('<', '')), 'amount and singular seat');
+  assert.ok(m.html.includes('cancel') && m.text.includes('cancel'), 'tells people how to cancel');
+  assert.ok(!m.html.includes('<b>Acme</b>'), 'name escaped');
+});

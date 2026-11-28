@@ -9,6 +9,8 @@ export const PLAN_INFO: Record<Plan, { name: string; seatPrice: number; boards: 
   standard: { name: 'Team', seatPrice: 14, boards: null, runs: 25000, guests: true, blurb: 'More automation and every view.' },
   pro: { name: 'Studio', seatPrice: 22, boards: null, runs: 250000, guests: true, blurb: 'Heavy automation and priority help.' },
 };
+// The three plans on sale at launch. Studio stays in the data model (and the webhook) so it can be switched on later.
+export const LAUNCH_PLANS = ['free', 'basic', 'standard'] as const;
 export const PAID_PLANS = ['basic', 'standard', 'pro'] as const;
 export type PaidPlan = (typeof PAID_PLANS)[number];
 export type Period = 'annual' | 'monthly';

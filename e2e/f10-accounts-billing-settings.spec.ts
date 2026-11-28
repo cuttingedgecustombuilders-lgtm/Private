@@ -56,24 +56,31 @@ test.describe('F10 accounts, onboarding, billing, settings, timeline', () => {
     await expect(alert(page)).toContainText('allows 3 boards');
   });
 
-  test('F10-H3 billing upgrade and a downgrade blocked by the board limit', async ({ page }) => {
+  test('F10-H3 upgrade, then cancel in one step: boards stay, new ones are blocked', async ({ page }) => {
     await page.goto('/settings/billing');
-    await page.getByRole('button', { name: 'Upgrade to Studio' }).click();
+    await page.getByRole('button', { name: 'Upgrade to Team' }).click();
     await page.getByRole('button', { name: 'Confirm' }).click();
-    await expect(page.getByText(/on the Studio plan/)).toBeVisible();
-    // make a fourth board, then try to go back to Free
+    await expect(page.getByText(/on the Team plan/)).toBeVisible();
     await page.goto('/');
     await page.getByRole('button', { name: 'New board' }).click();
     await page.getByLabel('Board name').fill('Fourth'); await page.keyboard.press('Enter');
     await page.goto('/settings/billing');
-    await page.getByRole('button', { name: 'Switch to Free' }).click();
-    await expect(alert(page)).toContainText('Archive or delete boards first');
+    await page.getByRole('button', { name: 'Cancel plan' }).click();
+    await expect(page.getByRole('dialog')).toContainText('They all stay');
+    await page.getByRole('button', { name: 'Cancel my plan' }).click();
+    await expect(page.getByText(/on the Free plan/)).toBeVisible();
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Fourth' }).first()).toBeVisible();   // the board is still there
+    await page.getByRole('button', { name: 'New board' }).click();
+    await page.getByLabel('Board name').fill('Fifth'); await page.keyboard.press('Enter');
+    await expect(alert(page)).toContainText('allows 3 boards');
   });
 
-  test('F10-E2 seats cannot go below the people already in the workspace', async ({ page }) => {
+  test('F10-E2 seats: no minimum beyond the people who edit; viewers and guests are free', async ({ page }) => {
     await page.goto('/settings/billing');
-    const seats = page.getByLabel('Seats');
-    await expect(seats).toHaveAttribute('min', '5');
+    await expect(page.getByLabel('Seats')).toHaveAttribute('min', '4');                  // 4 editors, 1 viewer in the seed
+    await expect(page.getByText(/plus 1 free viewer or guest/)).toBeVisible();
+    await expect(page.getByText(/Viewers and guests are free/).first()).toBeVisible();
   });
 
   test('F10-N3 a non-admin cannot change the plan', async ({ page }) => {

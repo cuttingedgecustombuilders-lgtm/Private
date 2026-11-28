@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { authIsLive, requestPasswordReset, signInGoogle, signInPassword, signUpPassword } from '@/lib/auth-client';
 
 type Errs = Partial<Record<'name' | 'email' | 'password' | 'form', string>>;
@@ -9,6 +9,7 @@ type Errs = Partial<Record<'name' | 'email' | 'password' | 'form', string>>;
 export default function Login() {
   const router = useRouter();
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in');
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('mode') === 'up') setMode('up'); }, []);
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

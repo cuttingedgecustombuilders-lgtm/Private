@@ -33,6 +33,18 @@ export function mentionEmail(a: { actorName: string; itemName: string; boardName
   };
 }
 
+// Sent about 7 days before a paid plan renews (Stripe's invoice.upcoming event). Says the amount and
+// how to cancel, plainly, so a renewal is never a surprise.
+export function renewalReminderEmail(a: { to: string; accountName: string; planName: string; seats: number; amount: string; renewsOn: string; billingUrl: string }): Mail {
+  const seats = `${a.seats} ${a.seats === 1 ? 'seat' : 'seats'}`;
+  return {
+    to: a.to,
+    subject: `${a.accountName}: your plan renews on ${a.renewsOn}`,
+    html: shell('Your plan renews soon', `<p style="margin:0;color:#5f5a52;line-height:22px">${esc(a.accountName)} is on the <b>${esc(a.planName)}</b> plan with ${esc(seats)}. On <b>${esc(a.renewsOn)}</b> we will charge <b>${esc(a.amount)}</b>.</p><p style="margin:12px 0 0;color:#5f5a52;line-height:22px">To change seats or cancel, open Plans and billing. It takes one step and works on any device.</p>`, { label: 'Open Plans and billing', url: a.billingUrl }),
+    text: `${a.accountName} is on the ${a.planName} plan with ${seats}. On ${a.renewsOn} we will charge ${a.amount}.\nTo change seats or cancel (one step, any device): ${a.billingUrl}`,
+  };
+}
+
 // Sends through Resend from your own verified domain. Returns the error instead of throwing, so a failed
 // email never fails the action that triggered it; callers log it.
 export async function sendMail(m: Mail, env: { RESEND_API_KEY: string; EMAIL_FROM: string }): Promise<{ ok: boolean; error?: string }> {
